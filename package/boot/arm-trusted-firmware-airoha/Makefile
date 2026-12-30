@@ -56,7 +56,7 @@ define Trusted-Firmware-A/en7523-bl1
   NAME:=Airoha EN7523 BL1
   BUILD_SUBTARGET:=en7523
   SOC:=EN7523
-  DEFAULT:=y
+  DEFAULT:=n
 endef
 
 define Trusted-Firmware-A/bl2/Default
@@ -87,7 +87,7 @@ define Trusted-Firmware-A/en7523-bl2
   NAME:=Airoha EN7523 BL21/BL2
   BUILD_SUBTARGET:=en7523
   SOC:=EN7523
-  DEFAULT:=y
+  DEFAULT:=n
 endef
 
 define Trusted-Firmware-A/bl31/Default
@@ -118,7 +118,7 @@ define Trusted-Firmware-A/en7523-bl31
   NAME:=Airoha EN7523 BL31
   BUILD_SUBTARGET:=en7523
   SOC:=EN7523
-  DEFAULT:=y
+  DEFAULT:=n
 endef
 
 TFA_TARGETS:= \
