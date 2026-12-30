@@ -28,7 +28,8 @@ setup_interfaces()
   genexis,pixly_r1)
     ucidef_set_interfaces_lan_wan "lan1 lan2" "wan"
     ;;
-  genexis,rodimus_r1)
+  genexis,rodimus_r1 | \
+  zyxel,pm5100-t1)
     ucidef_set_interface_lan "lan1"
     ;;
   genexis,e650)

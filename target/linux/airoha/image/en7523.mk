@@ -205,3 +205,13 @@ define Device/zyxel_px3321-t1
                      kmod-mt7915e kmod-mt7916-firmware airoha-en7523-kite-npu-firmware
 endef
 TARGET_DEVICES += zyxel_px3321-t1
+
+define Device/zyxel_pm5100-t1
+  $(Device/FitImage)
+  DEVICE_VENDOR := Zyxel
+  DEVICE_MODEL := PM5100-T1
+  DEVICE_PACKAGES := kmod-phy-airoha-en8811h ethtool xpon-agent kmod-xpon-diag pm5100-support
+  KERNEL_INITRAMFS = kernel-bin | gzip | \
+    fit gzip $$(KDIR)/image-$$(DEVICE_DTS).dtb
+endef
+TARGET_DEVICES += zyxel_pm5100-t1

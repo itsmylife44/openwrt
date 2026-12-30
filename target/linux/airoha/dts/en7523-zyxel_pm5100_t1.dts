@@ -1,0 +1,206 @@
+// SPDX-License-Identifier: GPL-2.0-or-later OR MIT
+/dts-v1/;
+
+/*
+ * Zyxel PM5100-T1 (PMG5100-T1): GPON SFU, 1x 2.5GbE.
+ * EN7523DT, 256 MB DDR3, 128 MB Winbond W25N01G SPI-NAND, EN8811H, EN7571.
+ *
+ * RAM-boot bring-up version: every flash partition is read-only. The PON
+ * interface is described but not configured, so the optics stay idle until
+ * pon0 is brought up by hand.
+ */
+/memreserve/ 0x80000000 0x200000;
+
+#include "en7523.dtsi"
+
+/ {
+	model = "Zyxel PM5100-T1";
+	compatible = "zyxel,pm5100-t1", "airoha,en7523";
+
+	aliases {
+		serial0 = &uart1;
+	};
+
+	chosen {
+		bootargs = "console=ttyS0,115200 earlycon";
+		stdout-path = "serial0:115200n8";
+		linux,usable-memory-range = <0x80200000 0x0fe00000>;
+	};
+
+	memory@80000000 {
+		device_type = "memory";
+		reg = <0x80000000 0x10000000>;
+	};
+};
+
+&spi0 {
+	flash@0 {
+		compatible = "spi-nand";
+		reg = <0>;
+		spi-max-frequency = <50000000>;
+		spi-tx-bus-width = <1>;
+		spi-rx-bus-width = <2>;
+
+		/*
+		 * Offsets from the stock kernel log. Labels are prefixed so that
+		 * nothing in OpenWrt attaches to them or formats them by name.
+		 */
+		partitions {
+			compatible = "fixed-partitions";
+			#address-cells = <1>;
+			#size-cells = <1>;
+
+			partition@0 {
+				label = "stock-bootloader";
+				reg = <0x00000000 0x0007c000>;
+				read-only;
+			};
+
+			partition@7c000 {
+				label = "stock-env";
+				reg = <0x0007c000 0x00004000>;
+				read-only;
+
+				nvmem-layout {
+					compatible = "u-boot,env";
+
+					macaddr: ethaddr {
+						#nvmem-cell-cells = <1>;
+					};
+				};
+			};
+
+			partition@80000 {
+				label = "stock-romfile";
+				reg = <0x00080000 0x00040000>;
+				read-only;
+			};
+
+			partition@c0000 {
+				label = "stock-tclinux";
+				reg = <0x000c0000 0x02000000>;
+				read-only;
+			};
+
+			partition@20c0000 {
+				label = "stock-tclinux-slave";
+				reg = <0x020c0000 0x02000000>;
+				read-only;
+			};
+
+			/* wwan, data, rom-d, misc */
+			partition@40c0000 {
+				label = "stock-data";
+				reg = <0x040c0000 0x02d00000>;
+				read-only;
+			};
+
+			/* laser calibration at +0x140477, bootflag at +0x200000 */
+			partition@6dc0000 {
+				label = "stock-reservearea";
+				reg = <0x06dc0000 0x00240000>;
+				read-only;
+
+				nvmem-layout {
+					compatible = "fixed-layout";
+					#address-cells = <1>;
+					#size-cells = <1>;
+
+					en7571_bob: bob@140477 {
+						reg = <0x140477 0x200>;
+					};
+				};
+			};
+		};
+	};
+};
+
+&eth {
+	status = "okay";
+};
+
+/* Internal switch: no socket behind it, needed for the MDIO bus. */
+&gdm1 {
+	status = "okay";
+
+	nvmem-cells = <&macaddr 0>;
+	nvmem-cell-names = "mac-address";
+};
+
+/* GPIO28 shares its pad with PCIE_RESET0, which is the default function. */
+&pinctrl {
+	phy_reset_pins: phy-reset-pins {
+		mux {
+			function = "gpio";
+			groups = "gpio28";
+		};
+	};
+};
+
+&switch {
+	status = "okay";
+
+	pinctrl-names = "default";
+	pinctrl-0 = <&mdio_pins>, <&phy_reset_pins>;
+};
+
+&mdio {
+	en8811h: ethernet-phy@f {
+		compatible = "ethernet-phy-id03a2.a411";
+		reg = <0xf>;
+
+		reset-gpios = <&pinctrl 28 GPIO_ACTIVE_LOW>;
+		reset-assert-us = <100000>;
+		reset-deassert-us = <100000>;
+	};
+};
+
+&pcie_pcs {
+	status = "okay";
+};
+
+/* 2.5G socket: HSGMII on the PCIe0 lane (deduced from stock serdes_sel=4) */
+&gdm3_pcie0 {
+	status = "okay";
+
+	phy-mode = "2500base-x";
+	phy-handle = <&en8811h>;
+
+	nvmem-cells = <&macaddr 0>;
+	nvmem-cell-names = "mac-address";
+
+	openwrt,netdev-name = "lan1";
+};
+
+&i2c0 {
+	status = "okay";
+
+	en7571: lddla@70 {
+		compatible = "airoha,en7571";
+		reg = <0x70>;
+
+		nvmem-cells = <&en7571_bob>;
+		nvmem-cell-names = "calibration";
+
+		#optical-frontend-cells = <0>;
+	};
+};
+
+&xpon_phy {
+	status = "okay";
+};
+
+/* The GPON identity belongs to the ISP: it is set at runtime, never here. */
+&xpon {
+	status = "okay";
+
+	optical-frontends = <&en7571>;
+	optical-frontend-names = "pon";
+	airoha,pon-mode = "gpon";
+	omci-ethernets = <&gdm3_pcie0>;
+
+	nvmem-cells = <&macaddr 1>;
+	nvmem-cell-names = "mac-address";
+
+	openwrt,netdev-name = "pon0";
+};
