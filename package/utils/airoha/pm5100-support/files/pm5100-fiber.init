@@ -1,0 +1,92 @@
+#!/bin/sh /etc/rc.common
+# Bridges the fiber (pon0) to the LAN port, using the identity in /etc/config/xpon.
+START=19
+USE_PROCD=1
+
+log() { logger -t pm5100-fiber "$*"; }
+
+section() { uci -q show xpon | sed -n "s/^xpon\.\([^.]*\)=pon-device\$/\1/p" | head -n1; }
+opt() { uci -q get "xpon.$SEC.$1"; }
+
+valid() {
+	opt serial | grep -qE '^[A-Z]{4}[0-9A-F]{8}$' || { log "GPON serial number missing or not valid"; return 1; }
+}
+
+lan_device() { uci -q show network | sed -n "s/^network\.\(.*\)\.name='br-lan'\$/\1/p" | head -n1; }
+
+# $1 = 1 bridge with the fiber, 0 plain LAN. True if anything changed.
+set_bridge() {
+	local dev has changed=1
+	dev=$(lan_device); [ -n "$dev" ] || return 1
+	has=0; uci -q get network.$dev.ports | grep -qw pon0 && has=1
+	if [ $has != $1 ]; then
+		[ $1 = 1 ] && uci add_list network.$dev.ports=pon0 || uci del_list network.$dev.ports=pon0
+		uci commit network; changed=0
+	fi
+	# with the fiber the provider hands out the addresses: the DHCP server must be off
+	if [ $1 = 1 ] && [ "$(uci -q get dhcp.lan.ignore)" != 1 ]; then
+		uci set dhcp.lan.ignore=1; uci commit dhcp; changed=0
+	elif [ $1 = 0 ] && [ "$(uci -q get dhcp.lan.ignore)" = 1 ]; then
+		uci delete dhcp.lan.ignore; uci commit dhcp; changed=0
+	fi
+	return $changed
+}
+
+# The fiber side may pass through this device but never reach it
+guard() {
+	nft -f - <<-'EOF'
+	table bridge pm5100
+	delete table bridge pm5100
+	table bridge pm5100 {
+		chain input { type filter hook input priority 0; policy accept; iifname "pon0" drop; }
+		chain output { type filter hook output priority 0; policy accept; oifname "pon0" drop; }
+	}
+	EOF
+}
+
+identity() {
+	local i=0
+	[ "$(opt equip_pad_zero)" = 1 ] && v=N || v=Y
+	[ -w /sys/module/xpon/parameters/equip_pad_space ] && echo $v > /sys/module/xpon/parameters/equip_pad_space
+	while [ $i -lt 20 ]; do
+		# The driver builds the padded model only when it changes. The agent has already
+		# loaded it with spaces at boot, so change it and then set it back.
+		[ -z "$(opt equipment_id)" ] || xponctl config set equipment-id TMP >/dev/null 2>&1
+		ubus call xpon.agent apply 2>/dev/null | grep -q '"success": true' && return 0
+		i=$((i + 1)); sleep 1
+	done
+	return 1
+}
+
+accelerate() {
+	[ -d /sys/kernel/debug/ppe ] || mount -t debugfs none /sys/kernel/debug 2>/dev/null
+	# on unless turned off by hand: without it the CPU stops at about 1 Gbit/s
+	[ "$(opt hw_accel)" = 0 ] && v=0 || v=1
+	[ -w /sys/kernel/debug/ppe/pppoe_bridge ] && echo $v > /sys/kernel/debug/ppe/pppoe_bridge
+	return 0
+}
+
+apply() {
+	local on=0
+	SEC=$(section); [ -n "$SEC" ] || return 0
+	ip link set pon0 down 2>/dev/null
+	if [ "$(opt enabled)" = 1 ]; then
+		if ! valid; then :
+		elif [ -e /var/run/pm5100-lan.client ]; then log "connected to a router's LAN: the fiber starts when you move the cable"
+		elif ! guard; then log "fiber side filter not active: not connecting"
+		elif ! identity; then log "settings refused by the driver: not connecting"
+		else on=1; fi
+	fi
+	accelerate
+	if set_bridge $on && [ "$1" = reload ]; then
+		/etc/init.d/network reload; /etc/init.d/dnsmasq reload; /etc/init.d/odhcpd reload
+	fi
+	[ $on = 1 ] && { ip link set pon0 up; log "fiber enabled"; }
+	[ $on = 0 ] && log "fiber disabled"
+	return 0
+}
+
+start_service() { apply boot; }
+reload_service() { apply reload; }
+stop_service() { ip link set pon0 down 2>/dev/null; }
+service_triggers() { procd_add_reload_trigger xpon; }

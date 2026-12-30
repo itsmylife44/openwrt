@@ -1,0 +1,25 @@
+{
+	"luci-pm5100-fiber": {
+		"description": "PM5100 fiber and updates",
+		"read": {
+			"ubus": { "xpon.agent": [ "ploam", "telemetry" ], "pm5100": [ "live", "history" ] },
+			"uci": [ "xpon" ],
+			"file": {
+				"/etc/pm5100-release": [ "read" ],
+				"/usr/sbin/pm5100-config status": [ "exec" ],
+				"/usr/sbin/pm5100-lan status": [ "exec" ]
+			}
+		},
+		"write": {
+			"cgi-io": [ "upload" ],
+			"uci": [ "xpon" ],
+			"file": {
+				"/tmp/firmware.bin": [ "write" ],
+				"/sbin/sysupgrade --test /tmp/firmware.bin": [ "exec" ],
+				"/sbin/sysupgrade /tmp/firmware.bin": [ "exec" ],
+				"/usr/sbin/pm5100-config reset": [ "exec" ],
+				"/sbin/reboot": [ "exec" ]
+			}
+		}
+	}
+}

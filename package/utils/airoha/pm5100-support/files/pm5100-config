@@ -1,0 +1,121 @@
+#!/bin/sh
+# Keeps the OpenWrt settings in flash (OpenWrt itself runs from RAM).
+. /lib/functions/pm5100.sh
+TMP=/tmp/pm5100-config
+STATE=/var/run/pm5100-config
+mkdir -p $TMP; chmod 700 $TMP; umask 077
+
+header() { dd if=/dev/mtd$1 bs=2048 skip=$(((PM_CFG_START + $2 * PM_CFG_SEG) / 2048)) count=1 2>/dev/null | head -n1 | tr -d '\000\377'; }
+
+# Prints "sequence segment length checksum digest", newest copy first
+copies() {
+	local i=0 magic seq len sum dig
+	while [ $i -lt $PM_CFG_COUNT ]; do
+		read -r magic seq len sum dig <<-EOF
+		$(header $1 $i)
+		EOF
+		[ "$magic" = PM5100CFG1 ] && echo "$seq $i $len $sum $dig"
+		i=$((i + 1))
+	done | sort -rn
+}
+
+fetch() {	# mtd segment length checksum
+	case "$3" in ''|*[!0-9]*) return 1;; esac
+	[ "$3" -le $((PM_CFG_SEG - 2048)) ] || return 1
+	dd if=/dev/mtd$1 bs=2048 skip=$(((PM_CFG_START + $2 * PM_CFG_SEG) / 2048 + 1)) \
+		count=$((($3 + 2047) / 2048)) 2>/dev/null | head -c "$3" > $TMP/load.tgz
+	[ "$(pm_sum < $TMP/load.tgz)" = "$4" ]
+}
+
+files() {
+	{
+		cat /etc/sysupgrade.conf /lib/upgrade/keep.d/* 2>/dev/null | grep '^/'
+		echo /etc/config; echo /etc/passwd; echo /etc/shadow; echo /etc/group
+		echo /etc/dropbear; echo /etc/crontabs; echo /etc/rc.local; echo /etc/uhttpd.crt; echo /etc/uhttpd.key
+	} | while read -r f; do
+		for g in $f; do [ -e "$g" ] && find "$g" -type f; done
+	done 2>/dev/null | grep -vE '^/etc/config/\.|-opkg$|^/etc/(board.json|openwrt_)' | sort -u
+}
+
+digest() { files | tr '\n' '\0' | xargs -0 sha256sum | pm_sum; }
+
+case "$1" in
+restore)
+	slot=$(pm_slot) || exit 1
+	n=$(pm_mtd $slot)
+	copies $n > $TMP/list
+	while read -r seq seg len sum dig; do
+		fetch $n $seg $len $sum || continue
+		tar -xzf $TMP/load.tgz -C / || continue
+		echo "$dig" > $STATE.sum
+		echo "settings restored (copy $seq)" > /dev/kmsg
+		rm -f $TMP/load.tgz
+		exit 0
+	done < $TMP/list
+	exit 1
+	;;
+save)
+	slot=$(pm_slot) || { echo "OpenWrt slot not recognized: nothing saved"; exit 1; }
+	n=$(pm_mtd $slot)
+	dig=$(digest)
+	files > $TMP/files
+	tar -czf $TMP/save.tgz -T $TMP/files -C / 2>/dev/null
+	[ -s $TMP/save.tgz ] || { echo "Empty archive"; exit 1; }
+	len=$(wc -c < $TMP/save.tgz)
+	[ "$len" -le $((PM_CFG_SEG - 2048)) ] || { rm -f $TMP/save.tgz; echo "Settings are too large"; exit 1; }
+	set -- $(copies $n | head -n1)
+	seq=$((${1:-0} + 1)); seg=$(((${2:--1} + 1) % PM_CFG_COUNT))
+	printf 'PM5100CFG1 %s %s %s %s\n' $seq $len $(pm_sum < $TMP/save.tgz) $dig > $TMP/save.bin
+	dd if=/dev/zero bs=2048 count=1 2>/dev/null >> $TMP/save.bin
+	head -c 2048 $TMP/save.bin > $TMP/save.hdr
+	cat $TMP/save.hdr $TMP/save.tgz > $TMP/save.bin
+	dd if=/dev/zero bs=1 count=$(((2048 - (len % 2048)) % 2048)) 2>/dev/null >> $TMP/save.bin
+	try=0; ok=
+	while [ $try -lt $((PM_CFG_COUNT - 1)) ]; do	# never touch the last good copy
+		pm_write $TMP/save.bin $slot $((PM_CFG_START + seg * PM_CFG_SEG)) && { ok=1; break; }
+		seg=$(((seg + 1) % PM_CFG_COUNT)); try=$((try + 1))
+	done
+	rm -f $TMP/save.*
+	[ -n "$ok" ] || { echo "Save failed"; exit 1; }
+	date '+%Y-%m-%d %H:%M' > $STATE.date; echo $dig > $STATE.sum
+	echo "Settings saved"
+	;;
+sync)	# before a reboot or upgrade: save what the periodic check has not seen yet
+	[ -e $STATE.reset ] && exit 0
+	[ "$(digest)" = "$(cat $STATE.sum 2>/dev/null)" ] || exec "$0" save
+	;;
+reset)
+	slot=$(pm_slot) || exit 1
+	/etc/init.d/pm5100-config stop
+	dd if=/dev/zero bs=2048 count=1 2>/dev/null > $TMP/zero
+	i=0
+	while [ $i -lt $PM_CFG_COUNT ]; do
+		pm_write $TMP/zero $slot $((PM_CFG_START + i * PM_CFG_SEG)) || { echo "Reset failed"; exit 1; }
+		i=$((i + 1))
+	done
+	touch $STATE.reset
+	echo "Settings erased: reboot now"
+	;;
+status)
+	slot=$(pm_slot)
+	[ -c "/dev/mtd$(pm_mtd "$slot")" ] && set -- $(copies $(pm_mtd $slot) | head -n1) || set --
+	printf '{"slot":"%s","copy":%s,"date":"%s"}\n' "$slot" "${1:-0}" "$(cat $STATE.date 2>/dev/null)"
+	;;
+watch)
+	saved=$(cat $STATE.sum 2>/dev/null); prev=
+	while :; do
+		now=$(digest)
+		# save only after the files have been still for one round, to spare the flash
+		if [ "$now" != "$saved" ] && [ "$now" = "$prev" ]; then
+			if /usr/sbin/pm5100-config save | logger -s -t pm5100-config 2>&1 | grep -q 'Settings saved'; then
+				saved=$now
+			else
+				sleep 300
+			fi
+		fi
+		prev=$now
+		sleep 10
+	done
+	;;
+*)	echo "Usage: pm5100-config save|sync|restore|status|reset"; exit 1;;
+esac

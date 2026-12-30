@@ -1,0 +1,7 @@
+pm5100_restore() {
+	[ "$(cat /tmp/sysinfo/board_name 2>/dev/null)" = zyxel,pm5100-t1 ] || return 0
+	/usr/sbin/pm5100-config restore
+	return 0
+}
+
+boot_hook_add initramfs pm5100_restore

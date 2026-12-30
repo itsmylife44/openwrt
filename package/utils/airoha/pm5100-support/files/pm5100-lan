@@ -1,0 +1,107 @@
+#!/bin/sh
+# Automatic IP: if there is already a router (DHCP server) on the cable, the PM5100
+# takes its address from it. Otherwise it stays on 192.168.1.1 and serves DHCP.
+# With the fiber enabled it does nothing: the request would reach the provider.
+RUN=/var/run/pm5100-lan
+PORT=lan1
+BR=br-lan
+IF=lanauto
+
+log() { logger -t pm5100-lan "$*"; }
+xopt() { uci -q get "xpon.@pon-device[0].$1"; }
+client() { [ -e $RUN.client ]; }
+changes() { cat /sys/class/net/$PORT/carrier_changes 2>/dev/null; }
+link() { [ "$(cat /sys/class/net/$PORT/carrier 2>/dev/null)" = 1 ]; }
+address() { ubus call network.interface.$1 status 2>/dev/null | jsonfilter -e '@["ipv4-address"][0].address'; }
+
+wanted() {	# the user has not chosen another configuration
+	[ "$(xopt lan_auto)" != 0 ] && [ "$(uci -q get network.lan.proto)" = static ] || return 1
+	case "$(uci -q get network.lan.ipaddr)" in 192.168.1.1|192.168.1.1/24) return 0;; esac
+	return 1
+}
+fiber() { [ "$(xopt enabled)" = 1 ] || [ -e /sys/class/net/$BR/brif/pon0 ]; }
+
+# Until we know who is on the cable, only DHCP requests may leave
+guard_on() {
+	nft -f - <<-EOF
+	table bridge pm5100_lan
+	delete table bridge pm5100_lan
+	table bridge pm5100_lan {
+		chain output { type filter hook output priority 0; policy accept; oifname "$PORT" jump only_ask; }
+		chain only_ask { ether type ip udp dport 67 accept; drop; }
+	}
+	EOF
+}
+guard_off() { nft delete table bridge pm5100_lan 2>/dev/null; }
+
+probe() { udhcpc -f -n -q -t 3 -T 2 -i $BR -s /bin/true >/dev/null 2>&1; }
+
+client_on() {
+	local i=0
+	touch $RUN.client
+	# new interface first, then drop the old one, so the port stays up
+	ubus call network add_dynamic "{\"name\":\"$IF\",\"proto\":\"dhcp\",\"device\":\"$BR\",\"hostname\":\"PM5100\"}" || { client_off; return 1; }
+	ifdown lan
+	guard_off
+	while [ $i -lt 20 ]; do
+		[ -n "$(address $IF)" ] && { log "router found: address $(address $IF)"; return 0; }
+		i=$((i + 1)); sleep 1
+	done
+	client_off
+	return 1
+}
+
+client_off() {
+	ifup lan
+	ubus call network.interface.$IF remove 2>/dev/null
+	# dnsmasq remembers the other DHCP server and would not start again
+	find /var/run /tmp -name '*dnsmasq*.dhcp' 2>/dev/null | xargs -r rm -f
+	/etc/init.d/dnsmasq restart 2>/dev/null
+	rm -f $RUN.client
+}
+
+watch() {
+	local state=new seen now lost=0 t=0
+	client && client_off
+	wanted && ! fiber && guard_on
+	seen=$(changes)
+	while :; do
+		now=$(changes)
+		if client; then
+			[ -n "$(address $IF)" ] && lost=0 || lost=$((lost + 1))
+			if [ "$now" != "$seen" ] || ! link || ! wanted || [ $lost -gt 15 ]; then
+				fiber || guard_on
+				client_off; state=new; lost=0; sleep 1; now=$(changes)
+				log "router gone: back to 192.168.1.1"
+				[ "$(xopt enabled)" = 1 ] && /etc/init.d/pm5100-fiber reload
+			fi
+		elif ! wanted || fiber; then
+			[ $state = idle ] || guard_off
+			state=idle
+		elif ! link || [ "$now" != "$seen" ] || [ $state = idle ]; then
+			[ $state = new ] && nft list table bridge pm5100_lan >/dev/null 2>&1 || guard_on
+			state=new
+		elif [ $state = new ] || [ $t -ge 30 ]; then
+			t=0
+			if probe && wanted && ! fiber && client_on; then state=client; now=$(changes)
+			else guard_off; [ $state = new ] && log "no router: staying on 192.168.1.1"; state=server; fi
+		else
+			t=$((t + 1))
+		fi
+		seen=$now
+		sleep 2
+	done
+}
+
+case "$1" in
+watch) watch;;
+stop) guard_off; client && client_off; exit 0;;
+status)
+	if client; then m=client; ip=$(address $IF)
+	elif ! wanted; then m=manual; ip=$(address lan)
+	elif fiber; then m=fiber; ip=$(address lan)
+	else m=server; ip=$(address lan); fi
+	printf '{"mode":"%s","ip":"%s"}\n' $m "$ip"
+	;;
+*) echo "Usage: pm5100-lan status"; exit 1;;
+esac

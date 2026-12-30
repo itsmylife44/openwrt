@@ -1,0 +1,122 @@
+#!/usr/bin/ucode
+// Collects traffic, signal and temperatures for LuCI (ubus object "pm5100").
+// Everything stays in RAM: nothing is written to flash.
+'use strict';
+import * as fs from 'fs';
+import * as ubus from 'ubus';
+import * as uloop from 'uloop';
+
+const STEP = 2;       // seconds between two readings
+const SLOW = 10;      // seconds between two optics readings
+const PON = '/sys/class/net/pon0/';
+const LAN = '/sys/class/net/lan1/';
+
+// Rows: [ seconds since boot, download bit/s, upload bit/s, rx dBm, optics C, CPU C, CPU usage % ]
+const COLS = 7;
+let rings = {
+	'5m':  { step: STEP, max: 155, rows: [] },
+	'1h':  { step: 10,   max: 365, rows: [], acc: [] },
+	'24h': { step: 120,  max: 725, rows: [], acc: [] }
+};
+let last = null, slow = { at: -SLOW }, now = {}, drops = 0, since = null, was_up = false;
+
+function text(path) { let v = fs.readfile(path); return v == null ? null : trim(v); }
+function num(path) { let v = text(path); return v == null || v == '' ? null : +v; }
+function uptime() { return +split(text('/proc/uptime'), ' ')[0]; }
+
+function cpu_ticks() {
+	let f = map(slice(split(replace(text('/proc/stat') ?? '', /\n.*/, ''), /\s+/), 1, 9), v => +v), tot = 0;
+	for (let v in f) tot += v;
+	return { total: tot, idle: f[3] + f[4] };
+}
+
+function average(rows) {
+	let out = [ rows[length(rows) - 1][0] ];
+	for (let c = 1; c < COLS; c++) {
+		let sum = 0, n = 0;
+		for (let r in rows) if (r[c] != null) { sum += r[c]; n++; }
+		out[c] = !n ? null : (c < 3 ? int(sum / n) : int(sum * 100 / n) / 100.0);
+	}
+	return out;
+}
+
+function store(row) {
+	for (let name, r in rings) {
+		if (!r.acc) push(r.rows, row);
+		else {
+			push(r.acc, row);
+			if (length(r.acc) < r.step / STEP) continue;
+			push(r.rows, average(r.acc));
+			r.acc = [];
+		}
+		if (length(r.rows) > r.max) shift(r.rows);
+	}
+}
+
+let bus = ubus.connect();
+if (!bus) exit(1);
+
+function optics(t) {
+	let p = bus.call('xpon.agent', 'ploam')?.ploam, o = bus.call('xpon.agent', 'telemetry')?.telemetry;
+	slow = { at: t, state: p?.state, rx: o?.rx_dbm, tx: o?.tx_dbm, temp: o?.effective_temp_c };
+	// without light the driver returns meaningless values
+	if (slow.rx != null && !(slow.rx > -45 && slow.rx < 10)) slow.rx = null;
+	if (slow.tx != null && !(slow.tx > -45 && slow.tx < 15)) slow.tx = null;
+	let up = slow.state == 5;
+	if (up && !was_up) since = t;
+	if (!up && was_up) { drops++; since = null; }
+	was_up = up;
+}
+
+function sample() {
+	let t = uptime(), c = cpu_ticks();
+	let cur = { t, rx: num(PON + 'statistics/rx_bytes'), tx: num(PON + 'statistics/tx_bytes'), c };
+	if (t - slow.at >= SLOW - 0.5) optics(t);
+	let zone = num('/sys/class/thermal/thermal_zone0/temp');
+	let row = [ t, null, null, slow.rx, slow.temp, zone == null ? null : zone / 1000.0, null ];
+	if (last && t > last.t) {
+		let dt = t - last.t;
+		if (cur.rx != null && last.rx != null && cur.rx >= last.rx) row[1] = int((cur.rx - last.rx) * 8 / dt);
+		if (cur.tx != null && last.tx != null && cur.tx >= last.tx) row[2] = int((cur.tx - last.tx) * 8 / dt);
+		let tot = c.total - last.c.total;
+		if (tot > 0) row[6] = int(1000 - (c.idle - last.c.idle) * 1000.0 / tot) / 10.0;
+		store(row);
+	}
+	last = cur;
+	now = { row, rx_bytes: cur.rx, tx_bytes: cur.tx };
+}
+
+function memory() {
+	let m = text('/proc/meminfo') ?? '', a = match(m, /MemAvailable: +([0-9]+)/), t = match(m, /MemTotal: +([0-9]+)/);
+	return { total: t ? +t[1] : null, available: a ? +a[1] : null };
+}
+
+function live() {
+	let r = now.row ?? [], up = num(LAN + 'carrier') == 1;
+	return {
+		uptime: uptime(), state: slow.state, since, drops,
+		down: r[1], up: r[2], rx_dbm: slow.rx, tx_dbm: slow.tx, optic_temp: slow.temp, cpu_temp: r[5], cpu: r[6],
+		rx_bytes: now.rx_bytes, tx_bytes: now.tx_bytes,
+		lan: { up, speed: up ? num(LAN + 'speed') : null },
+		accel: match(text('/sys/kernel/debug/ppe/pppoe_bridge') ?? '', /^enabled=1/) != null,
+		memory: memory()
+	};
+}
+
+let object = bus.publish('pm5100', {
+	// uhttpd adds ubus_rpc_session to every request: undeclared, ubus rejects the call
+	live: { args: { ubus_rpc_session: '' }, call: (req) => live() },
+	history: {
+		args: { range: '', ubus_rpc_session: '' },
+		call: (req) => {
+			let r = rings[req.args.range] ?? rings['5m'];
+			return { now: uptime(), step: r.step, rows: r.rows };
+		}
+	}
+});
+if (!object) exit(1);
+
+uloop.init();
+sample();
+uloop.interval(STEP * 1000, sample);
+uloop.run();

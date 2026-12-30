@@ -1,0 +1,20 @@
+{
+	"admin/status/fiber": {
+		"title": "Fiber",
+		"order": 2,
+		"action": { "type": "view", "path": "pm5100/fiber-status" },
+		"depends": { "acl": [ "luci-pm5100-fiber" ] }
+	},
+	"admin/network/fiber": {
+		"title": "Fiber",
+		"order": 5,
+		"action": { "type": "view", "path": "pm5100/fiber" },
+		"depends": { "acl": [ "luci-pm5100-fiber" ], "uci": { "xpon": true } }
+	},
+	"admin/system/pm5100-update": {
+		"title": "GitHub Update",
+		"order": 71,
+		"action": { "type": "view", "path": "pm5100/update" },
+		"depends": { "acl": [ "luci-pm5100-fiber" ] }
+	}
+}

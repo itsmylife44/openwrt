@@ -1,0 +1,10 @@
+# The interface created by pm5100-lan belongs to the LAN firewall zone
+. /lib/functions.sh
+add_auto() {
+	[ "$(uci -q get firewall.$1.name)" = lan ] || return 0
+	uci -q get firewall.$1.network | grep -qw lanauto && return 0
+	uci add_list firewall.$1.network=lanauto; uci commit firewall
+}
+config_load firewall
+config_foreach add_auto zone
+exit 0
