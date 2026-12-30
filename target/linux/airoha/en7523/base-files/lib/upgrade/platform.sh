@@ -1,5 +1,27 @@
 REQUIRE_IMAGE_METADATA=1
-RAMFS_COPY_BIN='fitblk fit_check_sign'
+RAMFS_COPY_BIN='fitblk fit_check_sign head sha256sum wc cut sed hexdump gzip tail'
+RAMFS_COPY_DATA='/lib/functions/pm5100.sh'
+
+# HDR2 image: checked by pm_check_image() instead of the fwtool metadata
+[ "$(cat /tmp/sysinfo/board_name 2>/dev/null)" = "zyxel,pm5100-t1" ] && REQUIRE_IMAGE_METADATA=0
+
+platform_do_upgrade_pm5100() {
+	local slot
+
+	. /lib/functions/pm5100.sh
+	# Only the slot that already holds OpenWrt, never the stock firmware
+	slot="$(pm_slot)" || {
+		echo "OpenWrt slot not found: nothing written"
+		return 1
+	}
+	# Checked here too: "force" skips platform_check_image
+	pm_check_image "$1" || return 1
+	pm_write "$1" "$slot" 0 || pm_write "$1" "$slot" 0 || {
+		echo "Write failed: the bootloader will fall back to the other slot"
+		return 1
+	}
+	echo "$slot written and verified"
+}
 
 ROUTERBOOT_LOADER_MTD_SIZE=$((512 * 1024))
 
@@ -80,6 +102,9 @@ platform_do_upgrade() {
   local board=$(board_name)
 
   case "$board" in
+  zyxel,pm5100-t1)
+    platform_do_upgrade_pm5100 "$1"
+    ;;
   askey,rtf8225vw |\
   raisecom,dr5364 |\
   genexis,arcee |\
@@ -112,6 +137,12 @@ platform_check_image() {
   [ "$#" -gt 1 ] && return 1
 
   case "$board" in
+  zyxel,pm5100-t1)
+    . /lib/functions/pm5100.sh
+    pm_slot >/dev/null || { echo "OpenWrt is not installed in flash"; return 1; }
+    pm_check_image "$1"
+    return $?
+    ;;
   askey,rtf8225vw |\
   fiberhome,sr1041f |\
   genexis,arcee |\
@@ -137,4 +168,10 @@ platform_check_image() {
   esac
 
   return 0
+}
+
+platform_pre_upgrade() {
+	[ "$(board_name)" = zyxel,pm5100-t1 ] || return 0
+	/usr/sbin/pm5100-config sync
+	return 0
 }
