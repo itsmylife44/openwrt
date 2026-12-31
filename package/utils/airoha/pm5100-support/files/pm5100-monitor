@@ -10,6 +10,7 @@ const STEP = 2;       // seconds between two readings
 const SLOW = 10;      // seconds between two optics readings
 const PON = '/sys/class/net/pon0/';
 const LAN = '/sys/class/net/lan1/';
+const LEDS = '/sys/class/leds/';
 
 // Rows: [ seconds since boot, download bit/s, upload bit/s, rx dBm, optics C, CPU C, CPU usage % ]
 const COLS = 7;
@@ -56,6 +57,32 @@ function store(row) {
 let bus = ubus.connect();
 if (!bus) exit(1);
 
+let shown = {};
+
+// mode: 'on', 'off' or 'blink'. A missing LED only makes the write fail.
+function led(name, mode) {
+	if (shown[name] == mode) return;
+	shown[name] = mode;
+	let dir = LEDS + name + '/';
+	fs.writefile(dir + 'trigger', mode == 'blink' ? 'timer' : 'none');
+	if (mode == 'blink') {
+		fs.writefile(dir + 'delay_on', '500');
+		fs.writefile(dir + 'delay_off', '500');
+	} else
+		fs.writefile(dir + 'brightness', mode == 'on' ? '1' : '0');
+}
+
+// Both off when the fiber is disabled or the state is unknown.
+function leds(state, los) {
+	let pon = 'off', red = 'off';
+	if (int(text(PON + 'flags') ?? '0', 16) & 1 && state != null && los != null) {
+		if (los) red = 'blink';
+		else pon = state == 5 ? 'on' : 'blink';
+	}
+	led('green:pon', pon);
+	led('red:los', red);
+}
+
 function optics(t) {
 	let p = bus.call('xpon.agent', 'ploam')?.ploam, o = bus.call('xpon.agent', 'telemetry')?.telemetry;
 	slow = { at: t, state: p?.state, rx: o?.rx_dbm, tx: o?.tx_dbm, temp: o?.effective_temp_c };
@@ -66,6 +93,7 @@ function optics(t) {
 	if (up && !was_up) since = t;
 	if (!up && was_up) { drops++; since = null; }
 	was_up = up;
+	leds(slow.state, bus.call('xpon.agent', 'status')?.status?.los);
 }
 
 function sample() {
