@@ -45,6 +45,7 @@ define Package/pm5100-support/install
 	$(INSTALL_DATA) ./files/update.js $(1)/www/luci-static/resources/view/pm5100/
 	$(INSTALL_DIR) $(1)/www/luci-static/resources/pm5100 $(1)/www/luci-static/resources/view/status/include
 	$(INSTALL_DATA) ./files/pm5100-ui.js $(1)/www/luci-static/resources/pm5100/ui.js
+	$(INSTALL_DATA) ./files/metro.css $(1)/www/luci-static/resources/pm5100/metro.css
 	$(INSTALL_DATA) ./files/05_pm5100.js $(1)/www/luci-static/resources/view/status/include/
 	$(INSTALL_BIN) ./files/pm5100-monitor $(1)/usr/sbin/
 	$(INSTALL_BIN) ./files/pm5100-monitor.init $(1)/etc/init.d/pm5100-monitor

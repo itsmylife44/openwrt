@@ -14,62 +14,64 @@ const STATES = {
 };
 
 const CSS = `
-.pm5 { --c1:#257de0; --c2:#f47230; --ok:#008a17; --warn:#b45309; --bad:#dc3c3d;
-	--card:var(--background-color-high,#fff); --line:var(--border-color-medium,rgba(127,127,127,.3)); --ink2:var(--text-color-medium,#666) }
-:root[data-darkmode="true"] .pm5 { --c1:#338ced; --c2:#e76624; --ok:#0aac23; --warn:#fbb315; --bad:#eb6263 }
-.pm5 * { box-sizing:border-box }
-.pm5-card { position:relative; border:1px solid var(--line); border-radius:14px; background:var(--card); padding:14px 16px; min-width:0;
-	box-shadow:0 1px 2px rgba(0,0,0,.04),0 4px 16px rgba(0,0,0,.04) }
-.pm5-path { display:flex; align-items:center; gap:12px; margin-bottom:14px }
-.pm5-node { flex:0 0 auto; text-align:center; line-height:1.35 }
-.pm5-node b { display:block }
-.pm5-node small, .pm5-link small { color:var(--ink2) }
-.pm5-link { flex:1 1 auto; min-width:40px; text-align:center }
-.pm5-wire { height:4px; border-radius:2px; margin:6px 0; background:var(--line); overflow:hidden }
-.pm5-wire.on { background:color-mix(in srgb,var(--ok) 30%,transparent) }
-.pm5-wire.on i { display:block; width:28%; height:100%; border-radius:2px; background:var(--ok); animation:pm5-run 2.4s linear infinite }
-@keyframes pm5-run { from { transform:translateX(-100%) } to { transform:translateX(460%) } }
-@media (prefers-reduced-motion:reduce) { .pm5-wire.on i { animation:none; width:100% } }
-.pm5-tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin-bottom:14px }
-.pm5-tile { padding:11px 14px }
-.pm5-tile .l { color:var(--ink2); font-size:12.5px }
-.pm5-tile .v { font-size:22px; font-weight:600; line-height:1.35; white-space:nowrap }
-.pm5-tile .v small { font-size:13px; font-weight:400 }
-.pm5-tile .n { font-size:12.5px; color:var(--ink2) }
-.pm5-st { white-space:nowrap }
-.pm5-st::before { content:"\\25CF"; margin-right:5px; color:var(--ink2) }
-.pm5-st.ok::before { content:"\\2714"; color:var(--ok) }
-.pm5-st.warn::before { content:"\\25B2"; color:var(--warn) }
-.pm5-st.bad::before { content:"\\2716"; color:var(--bad) }
-.pm5-bar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin:4px 0 12px }
-.pm5-seg { display:inline-flex; border:1px solid var(--line); border-radius:8px; overflow:hidden }
-.pm5 .pm5-seg button, .pm5 button.pm5-btn { font:inherit; font-size:13px; line-height:1; height:auto; min-height:0; padding:8px 12px; margin:0; border:0;
-	background:transparent; color:inherit; cursor:pointer; box-shadow:none; text-shadow:none; border-radius:0 }
-.pm5 .pm5-seg button + button { border-left:1px solid var(--line) }
-.pm5 .pm5-seg button[aria-pressed="true"] { background:#1b64be; color:#fff; font-weight:600 }
-.pm5 button.pm5-btn { border:1px solid var(--line); border-radius:8px }
-.pm5 button.pm5-btn[aria-pressed="true"] { background:color-mix(in srgb,var(--c1) 16%,transparent) }
-.pm5 button:focus-visible, .pm5-plot:focus-visible { outline:2px solid var(--c1); outline-offset:2px }
-.pm5-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:14px }
+.pm5 { --ground:#000; --tile:#1a1a1a; --fg:#fff; --fg2:#eee; --muted:#8c8c8c;
+	--line:rgba(255,255,255,.08); --row:rgba(255,255,255,.06);
+	--cyan:#00b4d8; --lime:#7cb518; --amber:#f59e0b; --magenta:#e63462;
+	background:var(--ground); color:var(--fg2) }
+:root[data-darkmode="false"] .pm5 { --ground:#f8f9fa; --tile:#fff; --fg:#111; --fg2:#222; --muted:#888;
+	--line:rgba(0,0,0,.08); --row:rgba(0,0,0,.06);
+	--cyan:#00718a; --lime:#47700a; --amber:#9a5b00; --magenta:#b81e47 }
+.pm5 * { box-sizing:border-box; border-radius:0; box-shadow:none; text-shadow:none }
+.pm5 h2, .pm5 h4 { color:var(--fg); background:none; border:0 }
+.pm5 a { color:var(--cyan) }
+.pm5-card, .pm5-path { position:relative; overflow:hidden; background:var(--tile); min-width:0 }
+.pm5-card { padding:14px 16px }
+.pm5-ghost { position:absolute; top:2px; right:-.3em; font-size:36px; font-weight:200; line-height:1; text-transform:lowercase;
+	color:var(--fg); opacity:.12; white-space:nowrap; pointer-events:none; user-select:none }
+.pm5-path { display:grid; grid-template-columns:auto 1fr auto 1fr auto; column-gap:12px; padding:14px 16px; margin-bottom:2px; line-height:20px }
+.pm5-node { font-size:13px; font-weight:500; color:var(--fg) }
+.pm5-node > span:last-child, .pm5-link small { display:block; font-size:11px; font-weight:400; color:var(--muted); font-variant-numeric:tabular-nums }
+.pm5-dot { margin-right:5px; font-size:9px; color:var(--muted) }
+.pm5-dot.on { color:var(--cyan) }
+.pm5-dot.bad { color:var(--magenta) }
+.pm5-link { min-width:0; text-align:center }
+.pm5-wire { margin:9px 0 6px; border-top:2px dashed var(--muted) }
+.pm5-wire.fiber { border-top:3px solid var(--cyan) }
+.pm5-wire.lan { border-top:3px solid var(--lime) }
+.pm5-tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:2px; margin-bottom:2px }
+.pm5-tile .v { margin-top:26px; font-size:28px; font-weight:300; line-height:1.25; color:var(--fg); white-space:nowrap; font-variant-numeric:tabular-nums }
+.pm5-tile .v small { font-size:14px; font-weight:400; color:var(--muted) }
+.pm5-tile .n { min-height:18px; font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); font-variant-numeric:tabular-nums }
+.pm5-st::before { content:"\\25CF"; margin-right:5px; font-size:9px }
+.pm5 .pm5-st.ok { color:var(--lime) }
+.pm5 .pm5-st.warn { color:var(--amber) }
+.pm5 .pm5-st.bad { color:var(--magenta) }
+.pm5-bar { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px; margin:12px 0 4px }
+.pm5-seg { display:inline-flex; flex-wrap:wrap; gap:4px }
+.pm5 .pm5-seg button, .pm5 button.pm5-btn { font:inherit; font-size:11px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; line-height:1;
+	height:auto; min-height:40px; padding:0 10px; margin:0; border:0; border-bottom:2px solid transparent; background:transparent; color:var(--muted); cursor:pointer }
+.pm5 .pm5-seg button[aria-pressed="true"], .pm5 button.pm5-btn[aria-pressed="true"] { color:var(--cyan); border-bottom-color:var(--cyan) }
+.pm5 button:focus-visible, .pm5-plot:focus-visible { outline:2px solid var(--cyan); outline-offset:-2px }
+.pm5-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:2px }
 @media (max-width:760px) { .pm5-grid { grid-template-columns:minmax(0,1fr) } }
 .pm5-wide { grid-column:1/-1 }
-.pm5-head { display:flex; flex-wrap:wrap; gap:4px 16px; align-items:baseline; margin-bottom:6px }
-.pm5-head h4 { margin:0; font-size:15px; font-weight:600; flex:1 1 auto }
-.pm5-key { font-size:12.5px; color:var(--ink2); white-space:nowrap }
-.pm5-key i { display:inline-block; width:14px; height:3px; border-radius:2px; margin-right:6px; vertical-align:middle }
-.pm5-key b { color:var(--text-color-high,inherit); font-weight:600 }
+.pm5-head { position:relative; display:flex; flex-wrap:wrap; gap:2px 16px; align-items:baseline; margin-bottom:8px }
+.pm5 .pm5-head h4 { margin:0; padding:0; font-size:13px; font-weight:600 }
+.pm5-key { font-size:12px; color:var(--muted); white-space:nowrap }
+.pm5-key i { display:inline-block; width:8px; height:8px; margin-right:6px }
+.pm5-key b { margin-left:4px; color:var(--fg); font-weight:700; font-variant-numeric:tabular-nums }
 .pm5-plot { position:relative; touch-action:pan-y }
-.pm5-plot svg { display:block; width:100%; overflow:visible }
-.pm5-plot text { font-size:11.5px; fill:var(--ink2) }
-.pm5-tip { position:absolute; top:0; pointer-events:none; z-index:5; padding:7px 10px; border-radius:8px; border:1px solid var(--line);
-	background:var(--card); box-shadow:0 4px 16px rgba(0,0,0,.18); font-size:12.5px; line-height:1.5; white-space:nowrap }
-.pm5-empty { color:var(--ink2); padding:40px 0; text-align:center }
+.pm5-plot svg { display:block; width:100%; overflow:visible; font-variant-numeric:tabular-nums }
+.pm5-plot text { font-size:11px; fill:var(--muted) }
+.pm5-tip { position:absolute; top:0; pointer-events:none; z-index:5; padding:6px 10px; border:1px solid var(--line);
+	background:var(--tile); font-size:12px; line-height:1.5; white-space:nowrap; font-variant-numeric:tabular-nums }
+.pm5-empty { color:var(--muted); padding:40px 0; text-align:center }
 .pm5-table { max-height:260px; overflow:auto }
-.pm5-table table { width:100%; border-collapse:collapse; font-size:12.5px; font-variant-numeric:tabular-nums }
-.pm5-table th, .pm5-table td { padding:4px 8px; text-align:right; border-bottom:1px solid var(--line) }
-.pm5-table th:first-child, .pm5-table td:first-child { text-align:left }
-.pm5-table th { position:sticky; top:0; background:var(--card) }
-@media (max-width:480px) { .pm5-path { gap:6px; font-size:12px; padding:12px 10px } .pm5-node { flex:0 1 auto } .pm5-node .pm5-st { white-space:normal } .pm5-link { min-width:18px } .pm5-link small { display:none } .pm5-tiles { grid-template-columns:1fr 1fr } .pm5-tile .v { font-size:19px } }
+.pm5 .pm5-table table { width:100%; margin:0; border-collapse:collapse; font:12.5px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-variant-numeric:tabular-nums }
+.pm5 .pm5-table th, .pm5 .pm5-table td { padding:4px 8px; text-align:right; border:0; border-bottom:1px solid var(--row); background:var(--tile); color:var(--fg2) }
+.pm5 .pm5-table th:first-child, .pm5 .pm5-table td:first-child { text-align:left }
+.pm5 .pm5-table th { position:sticky; top:0; color:var(--fg) }
+@media (max-width:480px) { .pm5-path { column-gap:6px; padding:12px 8px } .pm5-node { font-size:12px } .pm5-node .pm5-st { white-space:normal } .pm5-tiles { grid-template-columns:1fr 1fr } .pm5-tile .v { font-size:22px } }
 `;
 
 function dec(v, n) { return v.toLocaleString('en-US', { minimumFractionDigits: n, maximumFractionDigits: n }); }
@@ -106,11 +108,14 @@ function signalStatus(v) {
 	return v >= -25 ? status('ok', _('Good')) : v >= -27 ? status('warn', _('Weak')) : status('bad', _('Too weak'));
 }
 
+function ghost(label, hidden) {
+	return E('div', hidden ? { 'class': 'pm5-ghost', 'aria-hidden': 'true' } : { 'class': 'pm5-ghost' }, [ label ]);
+}
 function tile(label, value, unit, note) {
 	return E('div', { 'class': 'pm5-card pm5-tile' }, [
-		E('div', { 'class': 'l' }, [ label ]),
+		ghost(label),
 		E('div', { 'class': 'v' }, unit ? [ value, ' ', E('small', {}, [ unit ]) ] : [ value ]),
-		E('div', { 'class': 'n' }, [ note || '\u00a0' ])
+		E('div', { 'class': 'n' }, Array.isArray(note) ? note : [ note ])
 	]);
 }
 function rateTile(label, v, total) {
@@ -119,35 +124,40 @@ function rateTile(label, v, total) {
 }
 
 function path(d) {
-	const on = +d.state == 5, lan = d.lan || {};
-	const wire = (ok, note) => E('div', { 'class': 'pm5-link' }, [
-		E('div', { 'class': 'pm5-wire' + (ok ? ' on' : '') }, [ E('i') ]), E('small', {}, [ note ]) ]);
-	return E('div', { 'class': 'pm5-card pm5-path' }, [
-		E('div', { 'class': 'pm5-node' }, [ E('b', {}, [ _('Provider') ]), lineStatus(d) ]),
-		wire(on, _('Fiber')),
-		E('div', { 'class': 'pm5-node' }, [ E('b', {}, [ 'PM5100' ]), E('small', {}, [ d.accel ? _('Acceleration on') : _('Acceleration off') ]) ]),
-		wire(lan.up, _('LAN port')),
-		E('div', { 'class': 'pm5-node' }, [ E('b', {}, [ _('Router') ]),
-			lan.up ? status('ok', lan.speed == null ? _('Connected') : lan.speed >= 1000 ? dec(lan.speed / 1000, lan.speed % 1000 ? 1 : 0) + ' Gbit/s' : lan.speed + ' Mbit/s') : status('bad', _('Unplugged')) ])
+	const state = +d.state || 1, on = state == 5, lan = d.lan || {};
+	const node = (name, dot, sub) => E('div', { 'class': 'pm5-node' }, [
+		E('span', { 'class': 'pm5-dot ' + dot, 'aria-hidden': 'true' }, [ '\u25CF' ]), name, E('span', {}, sub ? [ sub ] : []) ]);
+	const wire = (kind, label, note) => E('div', { 'class': 'pm5-link' }, [
+		E('div', { 'class': 'pm5-wire ' + kind, 'role': 'img', 'aria-label': label }), E('small', {}, [ note ]) ]);
+	const speed = lan.speed == null ? _('Connected') : lan.speed >= 1000 ? dec(lan.speed / 1000, lan.speed % 1000 ? 1 : 0) + ' Gbit/s' : lan.speed + ' Mbit/s';
+	return E('div', { 'class': 'pm5-path' }, [
+		node(_('provider'), on ? 'on' : (state == 6 || state == 7) ? 'bad' : '', lineStatus(d)),
+		wire(on ? 'fiber' : '', _('Fiber'), d.rx_dbm == null ? _('No light') : dec(d.rx_dbm, 2) + ' dBm'),
+		node('pm5100', 'on', d.accel ? _('Acceleration on') : _('Acceleration off')),
+		wire(lan.up ? 'lan' : '', _('LAN port'), lan.up ? speed : _('Unplugged')),
+		node(_('router'), lan.up ? 'on' : 'bad')
 	]);
 }
 
 function tiles(d) {
 	const temp = v => v == null ? '-' : dec(v, 0);
 	return E('div', { 'class': 'pm5-tiles' }, [
-		rateTile('Download', d.down, d.rx_bytes),
-		rateTile('Upload', d.up, d.tx_bytes),
-		tile(_('Received signal'), d.rx_dbm == null ? '-' : dec(d.rx_dbm, 1), 'dBm', signalStatus(d.rx_dbm)),
-		tile(_('Optics temperature'), temp(d.optic_temp), '°C', _('CPU: about %s °C').format(temp(d.cpu_temp))),
-		tile(_('CPU usage'), d.cpu == null ? '-' : dec(d.cpu, 0), '%', _('Up for %s').format(span(d.uptime))),
-		tile(_('Fiber connected for'), d.since == null ? '-' : span(d.uptime - d.since), null,
-			d.drops ? status('warn', _('Drops: %d').format(d.drops)) : _('No drops'))
+		rateTile(_('Download'), d.down, d.rx_bytes),
+		rateTile(_('Upload'), d.up, d.tx_bytes),
+		tile(_('Signal'), d.rx_dbm == null ? '-' : dec(d.rx_dbm, 1), 'dBm',
+			[ signalStatus(d.rx_dbm), ' · TX ' + (d.tx_dbm == null ? '-' : dec(d.tx_dbm, 1) + ' dBm') ]),
+		tile(_('Optics'), temp(d.optic_temp), '°C', _('CPU: about %s °C').format(temp(d.cpu_temp))),
+		tile(_('CPU'), d.cpu == null ? '-' : dec(d.cpu, 0), '%', _('Up for %s').format(span(d.uptime))),
+		tile(_('Fiber'), d.since == null ? '-' : span(d.uptime - d.since), null,
+			[ _('Connected for'), ' · ', d.drops ? status('warn', _('Drops: %d').format(d.drops)) : _('No drops') ])
 	]);
 }
 
 /* --- line chart --- */
 const W = { '5m': 300, '1h': 3600, '24h': 86400 };
 const STEPS = { '5m': 60, '1h': 600, '24h': 14400 };
+/* series colours go by position, whatever the caller passes */
+const COLORS = [ 'var(--cyan)', 'var(--amber)' ];
 
 function niceStep(raw) {
 	const p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p;
@@ -157,11 +167,12 @@ function niceStep(raw) {
 /* conf: { title, series:[{ name, col, color }], fmt, tick, zero, pad, wide, max } */
 const Chart = baseclass.extend({
 	__init__: function(conf) {
+		conf.series.forEach((s, i) => s.color = COLORS[i % COLORS.length]);
 		this.conf = conf; this.table = false; this.hover = null; this.data = null;
-		this.keys = E('div', { 'style': 'display:flex;flex-wrap:wrap;gap:2px 16px' });
+		this.keys = E('div', { 'style': 'display:contents' });
 		this.plot = E('div', { 'class': 'pm5-plot', 'tabindex': '0', 'role': 'img', 'aria-label': conf.title });
 		this.node = E('div', { 'class': 'pm5-card' + (conf.wide ? ' pm5-wide' : '') }, [
-			E('div', { 'class': 'pm5-head' }, [ E('h4', {}, [ conf.title ]), this.keys ]), this.plot ]);
+			ghost(conf.title, true), E('div', { 'class': 'pm5-head' }, [ E('h4', {}, [ conf.title ]), this.keys ]), this.plot ]);
 		this.plot.addEventListener('pointermove', ev => this.point(ev.clientX));
 		this.plot.addEventListener('pointerdown', ev => this.point(ev.clientX));
 		this.plot.addEventListener('pointerleave', () => this.focus(null));
@@ -195,8 +206,8 @@ const Chart = baseclass.extend({
 		const c = this.conf, d = this.data;
 		if (!d) return;
 		this.keys.replaceChildren(...c.series.map(s => E('span', { 'class': 'pm5-key' }, [
-			c.series.length > 1 ? E('i', { 'style': 'background:' + s.color }) : '',
-			c.series.length > 1 ? s.name + ' ' : '', E('b', {}, [ c.fmt(this.last(s.col)) ]) ])));
+			E('i', { 'style': 'background:' + s.color }),
+			s.name + ' ', E('b', {}, [ c.fmt(this.last(s.col)) ]) ])));
 		if (this.table) return this.drawTable();
 
 		const w = this.width = this.plot.clientWidth || 600, h = c.wide ? 230 : 170, L = 58, R = 10, T = 10, B = 24;
@@ -219,7 +230,7 @@ const Chart = baseclass.extend({
 
 		let out = '';
 		for (let v = lo; v <= hi + st / 2; v += st)
-			out += `<line x1="${L}" x2="${w - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="var(--line)" stroke-width="1"/>` +
+			out += `<line x1="${L}" x2="${w - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="var(--row)" stroke-width="1"/>` +
 				`<text x="${L - 8}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end">${c.tick(v, st)}</text>`;
 		const sm = STEPS[this.range] * 1000 * (w < 420 && this.range != '24h' ? 2 : 1), off = new Date(base).getTimezoneOffset() * 60000;
 		for (let ms = Math.ceil((base - W[this.range] * 1000 - off) / sm) * sm + off; ms <= base; ms += sm) {
@@ -276,8 +287,8 @@ const Chart = baseclass.extend({
 		const g = this.plot.querySelector('.cur'), r = i == null ? null : this.data.rows[i], c = this.conf, o = this.geo;
 		if (!g || !r || o.x(r[0]) < o.L) { if (g) g.innerHTML = ''; this.tip.style.display = 'none'; return; }
 		const px = o.x(r[0]);
-		g.innerHTML = `<line x1="${px}" x2="${px}" y1="${o.T}" y2="${o.h - o.B}" stroke="var(--ink2)" stroke-width="1"/>` +
-			c.series.filter(s => r[s.col] != null).map(s => `<circle cx="${px}" cy="${o.y(r[s.col])}" r="4.5" fill="${s.color}" stroke="var(--card)" stroke-width="2"/>`).join('');
+		g.innerHTML = `<line x1="${px}" x2="${px}" y1="${o.T}" y2="${o.h - o.B}" stroke="var(--muted)" stroke-width="1"/>` +
+			c.series.filter(s => r[s.col] != null).map(s => `<circle cx="${px}" cy="${o.y(r[s.col])}" r="4.5" fill="${s.color}" stroke="var(--tile)" stroke-width="2"/>`).join('');
 		this.tip.replaceChildren(E('div', {}, [ clock(o.base - (this.data.now - r[0]) * 1000, true) ]),
 			...c.series.map(s => E('div', { 'class': 'pm5-key' }, [ E('i', { 'style': 'background:' + s.color }), s.name + ' ', E('b', {}, [ c.fmt(r[s.col]) ]) ])));
 		this.tip.style.display = '';
