@@ -78,15 +78,22 @@ apply() {
 		else on=1; fi
 	fi
 	accelerate
-	if set_bridge $on && [ "$1" = reload ]; then
+	# at boot netifd is not running yet: it reads the new config when it starts
+	if set_bridge $on && pidof netifd >/dev/null; then
 		/etc/init.d/network reload; /etc/init.d/dnsmasq reload; /etc/init.d/odhcpd reload
 	fi
-	[ $on = 1 ] && { ip link set pon0 up; log "fiber enabled"; }
+	if [ $on = 1 ]; then
+		# At boot netifd takes a br-lan port down and up when it adds it, so an earlier
+		# "up" from here would start the PON twice. Otherwise bring it up: netifd may
+		# not do it, and this does nothing if the port is up already.
+		[ -n "$(lan_device)" ] && ! pidof netifd >/dev/null || ip link set pon0 up
+		log "fiber enabled"
+	fi
 	[ $on = 0 ] && log "fiber disabled"
 	return 0
 }
 
-start_service() { apply boot; }
-reload_service() { apply reload; }
+start_service() { apply; }
+reload_service() { apply; }
 stop_service() { ip link set pon0 down 2>/dev/null; }
 service_triggers() { procd_add_reload_trigger xpon; }
