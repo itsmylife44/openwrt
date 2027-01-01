@@ -16,18 +16,25 @@ lan_device() { uci -q show network | sed -n "s/^network\.\(.*\)\.name='br-lan'\$
 
 # $1 = 1 bridge with the fiber, 0 plain LAN. True if anything changed.
 set_bridge() {
-	local dev has changed=1
+	local dev has dhcp changed=1
 	dev=$(lan_device); [ -n "$dev" ] || return 1
 	has=0; uci -q get network.$dev.ports | grep -qw pon0 && has=1
 	if [ $has != $1 ]; then
 		[ $1 = 1 ] && uci add_list network.$dev.ports=pon0 || uci del_list network.$dev.ports=pon0
 		uci commit network; changed=0
 	fi
-	# with the fiber the provider hands out the addresses: the DHCP server must be off
-	if [ $1 = 1 ] && [ "$(uci -q get dhcp.lan.ignore)" != 1 ]; then
-		uci set dhcp.lan.ignore=1; uci commit dhcp; changed=0
+	# with the fiber the provider hands out the addresses: the DHCP server (dnsmasq) and
+	# the IPv6 one (odhcpd) must be off. With the fiber off, ignore=1 means they were
+	# turned off here: go back to the defaults. Earlier custom values are not kept.
+	dhcp="$(uci -q get dhcp.lan.ignore) $(uci -q get dhcp.lan.ra) $(uci -q get dhcp.lan.dhcpv6)"
+	if [ $1 = 1 ] && [ "$dhcp" != "1 disabled disabled" ]; then
+		uci set dhcp.lan.ignore=1; uci set dhcp.lan.ra=disabled; uci set dhcp.lan.dhcpv6=disabled
+		uci commit dhcp; changed=0
 	elif [ $1 = 0 ] && [ "$(uci -q get dhcp.lan.ignore)" = 1 ]; then
-		uci delete dhcp.lan.ignore; uci commit dhcp; changed=0
+		uci delete dhcp.lan.ignore
+		[ "$(uci -q get dhcp.lan.ra)" = disabled ] && uci set dhcp.lan.ra=server
+		[ "$(uci -q get dhcp.lan.dhcpv6)" = disabled ] && uci set dhcp.lan.dhcpv6=server
+		uci commit dhcp; changed=0
 	fi
 	return $changed
 }
