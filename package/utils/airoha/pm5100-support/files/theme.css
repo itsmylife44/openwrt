@@ -1,0 +1,329 @@
+/* PM5100 theme - loaded after LuCI bootstrap cascade.css and mobile.css */
+
+/* 1. Colours. header.ut always sets data-darkmode */
+:root {
+	color-scheme:light;
+	--ground:#f4f7f7; --surface:#fff; --text:#13222a; --text2:#4b5d66; --line:#dbe4e6; --control:#7d9098;
+	--accent:#00707c; --tint:#dff0f1; --upload:#b4550a; --good:#12734a; --warning:#8a5a00; --bad:#b3261e;
+}
+:root[data-darkmode="true"] {
+	color-scheme:dark;
+	--ground:#11181b; --surface:#1a2327; --text:#e7eef0; --text2:#a2b2b9; --line:#2d3a40; --control:#697d86;
+	--accent:#57c4cf; --tint:#1d3a40; --upload:#f0a35e; --good:#5fcf97; --warning:#e8b84a; --bad:#ff8a80;
+}
+/* LuCI's own variables, mapped to ours */
+:root:root:root {
+	--background-color-high:var(--surface); --background-color-medium:var(--ground); --background-color-low:var(--tint);
+	--text-color-highest:var(--text); --text-color-high:var(--text); --text-color-medium:var(--text2); --text-color-low:var(--text2);
+	--border-color-high:var(--control); --border-color-medium:var(--line); --border-color-low:var(--line);
+	--primary-color-high:var(--accent); --primary-color-medium:var(--accent); --primary-color-low:var(--accent); --on-primary-color:var(--surface);
+	--error-color-high:var(--bad); --error-color-medium:var(--bad); --error-color-low:var(--bad); --on-error-color:var(--surface);
+	--success-color-high:var(--good); --success-color-medium:var(--good); --success-color-low:var(--good); --on-success-color:var(--surface);
+	--warn-color-high:var(--warning); --warn-color-medium:var(--warning); --warn-color-low:var(--warning); --on-warn-color:var(--surface);
+	--default-btn-background:var(--surface);
+	--font-sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+
+/* 2. Base */
+*, *::before, *::after { text-shadow:none !important; box-sizing:border-box }
+body.pm5 { margin:0; padding:0; background:var(--ground); color:var(--text); font:.9375rem/1.5 var(--font-sans); font-variant-numeric:tabular-nums; scrollbar-color:var(--control) transparent }
+::selection { background:var(--accent); color:var(--surface) }
+:root a { color:var(--accent); text-underline-offset:3px }
+:root :focus-visible { outline:2px solid var(--accent); outline-offset:2px }
+:root h1, :root h2, :root h3, :root h4, :root legend, :root .cbi-title { color:var(--text); background:none; border:0; text-transform:none; margin:0 0 12px; padding:0; font-weight:650 }
+:root h1, :root h2 { font-size:1.728rem; line-height:1.25; letter-spacing:-.015em }
+:root h2 { margin:8px 0 16px }
+:root h3, :root legend, :root .cbi-title { font-size:1.2rem; line-height:1.35 }
+:root h4 { font-size:1rem }
+:root hr { border:0; border-top:1px solid var(--line) }
+:root code, :root pre, :root textarea { background:var(--ground); color:var(--text); border:1px solid var(--line); border-radius:8px; font:.8125rem/1.45 var(--font-mono) }
+:root code { padding:0 4px }
+:root pre { padding:12px; overflow:auto }
+
+/* 3. Shell: sidebar, header, footer */
+body.pm5 .pm5-header { position:static; display:flex; justify-content:flex-end; align-items:center; gap:8px; min-height:0; margin:0 0 0 248px; padding:0 32px; background:none; border:0; box-shadow:none; color:var(--text2) }
+body.pm5 .pm5-header > .brand, #pm5-menu-btn { display:none }
+body.pm5 #indicators { margin:0 }
+:root #indicators [data-indicator] { display:inline-block; margin:12px 0 0 8px }
+#pm5-sidebar { position:fixed; inset:0 auto 0 0; z-index:20; width:248px; overflow-y:auto; background:var(--surface); border-right:1px solid var(--line); padding:20px 12px }
+:root #topmenu { display:none }
+#pm5-sidebar .brand { display:block; padding:0 12px 20px; color:var(--text); font-size:1.2rem; font-weight:700; text-decoration:none; overflow-wrap:anywhere }
+#pm5-sidebar .brand small { margin-left:8px; font-size:.833rem; font-weight:400; color:var(--text2) }
+#pm5-sidebar .item { display:flex; align-items:center; gap:10px; min-height:36px; padding:6px 12px; border-radius:8px; color:var(--text); text-decoration:none; cursor:pointer; list-style:none; transition:background-color .16s }
+#pm5-sidebar .item::-webkit-details-marker { display:none }
+#pm5-sidebar .item:hover { background:var(--tint) }
+#pm5-sidebar .item[aria-current] { background:var(--tint); color:var(--accent); font-weight:600 }
+#pm5-sidebar details .item:not(summary) { padding-left:42px; color:var(--text2) }
+#pm5-sidebar details .item[aria-current] { color:var(--accent) }
+#pm5-sidebar .chev { margin-left:auto; width:16px; transition:transform .16s }
+#pm5-sidebar [open] .chev { transform:rotate(180deg) }
+#pm5-sidebar hr { margin:10px 12px }
+.pm5-icon, .pm5-status > svg { flex:none; width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.75; stroke-linecap:round; stroke-linejoin:round }
+body.pm5 > #maincontent.container { flex:1 0 auto; width:auto; max-width:1244px; margin:0 0 0 248px; padding:24px 32px 32px; background:none }
+:root body.pm5 > footer { display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; margin:auto 0 0 248px; padding:16px 32px; background:none; border-top:1px solid var(--line); color:var(--text2); font-size:.8125rem }
+:root body.pm5 > footer a { color:var(--text2) }
+:root .breadcrumb { background:none }
+:root .breadcrumb > .active > a { color:var(--accent); font-weight:600 }
+
+/* 4. Sections and tables */
+:root .cbi-section, :root .cbi-section-node .cbi-section { background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:20px 24px; margin:0 0 20px }
+:root .cbi-section .cbi-section { border:0; padding:0; margin:0 0 24px }
+:root .cbi-section .cbi-section:last-child { margin:0 }
+:root .cbi-map-descr, :root .cbi-section-descr, :root .cbi-value-description { color:var(--text2); font-size:.833rem }
+:root .cbi-map-descr, :root .cbi-section-descr { margin:0 0 16px; max-width:75ch }
+:root table, :root .table { border:0; background:none; font-size:.875rem; font-variant-numeric:tabular-nums }
+:root .table .tr, :root .cbi-rowstyle-2 { background:none }
+:root .table .td, :root .table .th, :root table td, :root table th { background:none; border:0; border-bottom:1px solid var(--line); padding:8px 10px }
+:root table th, :root .table .th { color:var(--text2); font-size:.8125rem; font-weight:600; text-transform:none; letter-spacing:0 }
+:root .table .tr:not(.table-titles):hover > .td { background:var(--ground) }
+
+/* 5. Forms */
+:root .cbi-value { padding:8px 0; margin:0; border:0 }
+:root .cbi-value label.cbi-value-title { text-align:left; font-weight:550; flex-basis:200px }
+:root input:not([type=checkbox], [type=radio], [type=button], [type=submit], [type=reset], [type=file], [type=range]), :root select, :root textarea, :root .cbi-dropdown:not(.btn):not(.cbi-button), :root .cbi-dynlist > .item {
+	background:var(--surface); color:var(--text); border:1px solid var(--control); border-radius:8px; min-height:36px; height:auto; font-size:.9375rem }
+:root input:not([type=checkbox], [type=radio], [type=button], [type=submit], [type=reset], [type=file], [type=range]), :root select { padding:4px 10px }
+:root textarea { padding:8px 10px }
+:root select { appearance:auto }
+:root .cbi-select { border:0; background:none; padding:0; height:auto }
+:root select option { background:var(--surface); color:var(--text) }
+:root ::placeholder { color:var(--text2); opacity:1 }
+:root :disabled, :root [disabled] { opacity:.55; cursor:not-allowed }
+:root .cbi-input-invalid, :root .cbi-value-error input, :root input.cbi-input-invalid { border-color:var(--bad) !important; color:var(--bad) }
+:root input[type=checkbox], :root input[type=radio] { appearance:auto; width:18px; height:18px; accent-color:var(--accent); cursor:pointer }
+:root input[type=checkbox]::before, :root input[type=checkbox]::after, :root input[type=radio]::before, :root input[type=radio]::after { display:none }
+
+/* dropdowns */
+:root .cbi-dropdown > ul > li { color:var(--text) }
+:root .cbi-dropdown > .open, :root .cbi-dropdown > .more { color:var(--text2); justify-content:center }
+:root .cbi-dropdown.btn > .open, :root .cbi-dropdown.cbi-button > .open { color:inherit; border-color:var(--control) }
+:root .cbi-dropdown.btn > ul > li, :root .cbi-dropdown.cbi-button > ul:not(.dropdown) > li { color:inherit }
+:root .cbi-dropdown[open] > ul.dropdown { background:var(--surface); color:var(--text); border:1px solid var(--control); border-radius:8px; z-index:1000 }
+:root .cbi-dropdown[open] > ul.dropdown > li { color:var(--text); border-bottom:1px solid var(--line); padding:6px 10px; align-items:center }
+:root .cbi-dropdown[open] > ul.dropdown > li[selected], :root .cbi-dropdown[open] > ul.dropdown > li[selected].focus, :root .cbi-dropdown[open] > ul.dropdown > li.focus, :root .cbi-dropdown[open] > ul.dropdown > li:hover { background:var(--tint); color:var(--text) }
+:root .cbi-dynlist > .item { padding:4px 32px 4px 10px; border-color:var(--line) }
+:root .cbi-dynlist > .item::after { background:none; border:0; color:var(--bad) }
+:root .cbi-filebrowser { background:var(--surface); border:1px solid var(--line); border-radius:8px }
+
+/* 6. Tabs */
+:root .tabs, :root .cbi-tabmenu { display:flex; flex-wrap:wrap; gap:4px; margin:0 0 20px; padding:0; background:none; border:0; border-bottom:1px solid var(--line) }
+:root .tabs > li, :root .cbi-tabmenu > li { display:flex; height:auto; max-width:100%; margin:0; padding:0; border:0; border-radius:0; background:none; list-style:none }
+:root .tabs > li > a, :root .cbi-tabmenu > li > a { display:flex; align-items:center; min-height:40px; line-height:1.3; padding:6px 14px; border:0; border-bottom:3px solid transparent; border-radius:0; background:none; color:var(--text2); font-weight:550; text-decoration:none }
+:root .tabs > li:hover, :root .cbi-tabmenu > li:hover { background:var(--tint) }
+:root .tabs > li.active > a, :root .cbi-tabmenu > li.cbi-tab > a { color:var(--accent); border-bottom-color:var(--accent) }
+:root .cbi-tabmenu > li.cbi-tab, :root .tabs > li.active { background:none }
+
+/* 7. Buttons */
+:root .btn, :root .cbi-button, :root .item::after {
+	word-break:normal;
+	background:var(--surface); color:var(--text); border:1px solid var(--control); border-radius:8px; font:inherit; font-size:.875rem; font-weight:550;
+	line-height:1.5; min-height:36px; height:auto; padding:5px 14px; text-transform:none; letter-spacing:0; cursor:pointer; text-decoration:none; transition:background-color .16s, border-color .16s }
+:root .btn:hover:not(:disabled), :root .cbi-button:hover:not(:disabled), :root .cbi-dropdown.btn:hover { background:var(--tint) }
+:root .cbi-button-action, :root .cbi-button-apply, :root .cbi-button-positive, :root .btn.primary, :root .important, :root .cbi-page-actions .cbi-button-apply {
+	background:var(--accent); border-color:var(--accent); color:var(--surface) }
+:root .cbi-button-action:hover:not(:disabled), :root .cbi-button-apply:hover:not(:disabled), :root .cbi-button-positive:hover:not(:disabled), :root .btn.primary:hover:not(:disabled), :root .important:hover:not(:disabled) { background:var(--accent); filter:brightness(.9) }
+:root .cbi-button-save, :root .cbi-page-actions .cbi-button-save { background:var(--surface); border-color:var(--accent); color:var(--accent) }
+:root .cbi-button-negative, :root .cbi-button-remove, :root .btn.danger, :root .cbi-section-remove .cbi-button { background:var(--surface); border-color:var(--bad); color:var(--bad) }
+:root .cbi-button-negative.important, :root .btn.danger.important { background:var(--bad); color:var(--surface) }
+:root .cbi-button-reset, :root .cbi-page-actions .cbi-button-reset, :root .cbi-button-link { background:var(--surface); border-color:var(--control); color:var(--text) }
+:root .cbi-dropdown.btn, :root .cbi-dropdown.cbi-button { padding:0 !important }
+:root .td.cbi-section-actions .cbi-button { padding:3px 10px }
+/* buttons in table rows are quiet: no filled button on every row */
+:root .table .td .btn, :root .table .td .cbi-button, :root table td .cbi-button { background:var(--surface); border-color:var(--control); color:var(--text) }
+:root .table .td .cbi-button-negative, :root .table .td .cbi-button-remove, :root .table .td .btn.danger { border-color:var(--bad); color:var(--bad) }
+:root .table .td .btn:hover:not(:disabled), :root .table .td .cbi-button:hover:not(:disabled) { background:var(--tint); filter:none }
+/* room between buttons that sit side by side, and after inputs */
+:root .td.cbi-section-actions > * { gap:8px }
+:root .control-group { flex-wrap:wrap; gap:8px; height:auto }
+:root .td.cbi-section-actions > * > *, :root .control-group > * { margin:0 }
+:root .cbi-value-field > input + .control-group { margin-top:8px }
+:root .cbi-page-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:center; gap:10px; margin:0; padding:12px 0; background:none; border:0 }
+:root .cbi-page-actions::after { display:none }
+:root .cbi-page-actions > * { float:none; margin:0 }
+
+/* 8. Alerts, notifications, labels, tooltips */
+:root .alert-message { background:var(--surface); color:var(--text); border:1px solid var(--control); border-radius:12px; padding:14px 18px; margin:0 0 16px }
+:root .alert-message.warning { border-color:var(--warning) }
+:root .alert-message.error, :root .alert-message.danger { border-color:var(--bad) }
+:root .alert-message.success { border-color:var(--good) }
+:root .alert-message.notice, :root .alert-message.info { border-color:var(--accent) }
+:root .alert-message h4 { margin:0 0 4px }
+:root .label, :root [data-indicator] { background:var(--tint); color:var(--text); border-radius:6px; text-transform:none; font-weight:550; padding:2px 8px }
+:root .label.important, :root .label.notice, :root .label.warning, :root .label.success, :root [data-indicator][data-style="active"] { background:var(--accent); color:var(--surface) }
+:root .label.warning { background:var(--warning) }
+:root .label.success { background:var(--good) }
+:root .cbi-tooltip { background:var(--surface); color:var(--text); border:1px solid var(--control); border-radius:8px; padding:8px 12px; font-size:.8125rem }
+
+/* 9. Modal, login, loading, progress */
+:root #modal_overlay { background:rgb(0 0 0/.6) }
+:root .modal { background:var(--surface); color:var(--text); border:1px solid var(--line); border-radius:12px; padding:24px }
+:root .modal .cbi-section { border:0; padding:0 }
+:root .modal > .button-row, :root .modal > .right { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; margin-top:16px }
+:root #modal_overlay > .modal.login { max-width:420px }
+:root .modal.login .cbi-value { display:block }
+:root .modal.login .cbi-value-field, :root .modal.login input { width:100%; margin:0 }
+:root .spinning::before { filter:none }
+:root .cbi-progressbar { background:var(--line); border:0; border-radius:4px; height:8px }
+:root .cbi-progressbar > div { background:var(--accent); border-radius:4px }
+:root .cbi-progressbar::before { color:var(--text2) }
+
+/* 10. Network boxes, zones, status graphs */
+:root .ifacebox { background:var(--surface); border:1px solid var(--line); border-radius:8px; overflow:hidden }
+:root .ifacebox .ifacebox-head { background:var(--tint); color:var(--text); border:0; font-weight:600 }
+:root .ifacebox .ifacebox-head.active { background:var(--accent); color:var(--surface) }
+:root .ifacebadge { background:var(--surface); color:var(--text); border:1px solid var(--line); border-radius:6px }
+:root .zonebadge { border-radius:6px }
+:root .zonebadge[style], :root .ifacebox-head[style] { background:rgba(var(--zone-color-rgb),.3) !important; color:var(--text) }
+/* the realtime graphs style their SVG and its frame inline, cascade.css only partly recolours them */
+:root:root #view div[style] > svg line[style] { stroke:var(--control) !important; stroke-width:.5 !important }
+:root:root #view div[style] > svg text[style] { fill:var(--text2) !important }
+:root #view div[style*="height:300px"] { background:var(--surface) !important; border-color:var(--line) !important }
+
+/* 11. PM5100 pages */
+.pm5-page { max-width:920px; margin:0 auto; display:flex; flex-direction:column; gap:20px }
+.pm5-page h1, .pm5-page h2, .pm5-page h3, .pm5-page p, .pm5-page dl, .pm5-page dd { margin:0; padding:0 }
+.pm5-page .pm5-surface { background:var(--surface); border:1px solid var(--line); border-radius:12px; min-width:0 }
+/* inside a LuCI section (overview) there is a frame already: hairlines, no boxes in boxes */
+.cbi-section .pm5-page .pm5-surface { border-width:1px 0 0; border-radius:0 }
+.cbi-section .pm5-page .pm5-path { padding-left:0; padding-right:0 }
+.cbi-section .pm5-page .pm5-now > div:first-child { padding-left:0 }
+.cbi-section .pm5-page .pm5-now > div:last-child { padding-right:0 }
+.pm5-page h2 { font-size:1.2rem; line-height:1.35 }
+.pm5-status { display:flex; gap:16px; align-items:flex-start }
+.pm5-status > svg { width:44px; height:44px; color:var(--good) }
+.pm5-status.warn > svg { color:var(--warning) }
+.pm5-status.bad > svg { color:var(--bad) }
+.pm5-status.wait > svg { color:var(--accent) }
+.pm5-status p { color:var(--text2); margin-top:4px; max-width:65ch }
+.pm5-status strong { display:block; font-size:1.2rem; line-height:1.35 }
+.pm5-spin { transform-origin:center; animation:pm5-spin 1.4s linear infinite }
+@keyframes pm5-spin { to { transform:rotate(360deg) } }
+
+.pm5-path { display:grid; grid-template-columns:auto 1fr auto 1fr auto; align-items:start; gap:0 14px; padding:24px 28px }
+.pm5-node { display:flex; flex-direction:column; align-items:center; gap:6px; font-weight:600; min-width:72px }
+.pm5-node .pm5-icon { width:40px; height:40px; stroke-width:1.5 }
+.pm5-link { text-align:center; color:var(--text2); font-size:.833rem; min-width:0 }
+.pm5-wire { height:40px; display:flex; align-items:center; justify-content:center; position:relative; color:var(--good) }
+.pm5-wire::before { content:""; position:absolute; left:0; right:0; top:19px; border-top:3px solid }
+.pm5-wire svg { display:none; position:relative; width:28px; height:28px; background:var(--surface) }
+.pm5-wire.idle { color:var(--control) }
+.pm5-wire.bad { color:var(--bad) }
+.pm5-wire.warn { color:var(--warning) }
+.pm5-wire.idle::before, .pm5-wire.bad::before, .pm5-wire.warn::before { border-top-style:dashed }
+.pm5-wire.bad svg, .pm5-wire.warn svg { display:block }
+
+.pm5-now { display:grid; grid-template-columns:1fr 1fr 1.35fr }
+.pm5-now > div { padding:20px 24px; min-width:0 }
+.pm5-now > div + div { border-left:1px solid var(--line) }
+.pm5-page .pm5-now h2 { font-size:.9375rem; font-weight:500; color:var(--text2); letter-spacing:0 }
+.pm5-page .pm5-big { font-size:2.074rem; font-weight:650; line-height:1.2; letter-spacing:-.02em; margin:6px 0 }
+.pm5-big small { font-size:1rem; font-weight:500; color:var(--text2); letter-spacing:0; margin-left:6px }
+.pm5-sub { font-size:.833rem; color:var(--text2) }
+.pm5-big.good { color:var(--good) }
+.pm5-big.warn { color:var(--warning) }
+.pm5-big.bad { color:var(--bad) }
+.pm5-big.none { color:var(--text2) }
+.pm5-scale { display:grid; grid-template-columns:23fr 16fr 38fr 23fr; column-gap:2px; position:relative; padding-top:12px; font-size:.75rem; color:var(--text2); line-height:1.3 }
+.pm5-scale span { border-top:6px solid var(--bad); padding-top:4px; text-align:center; white-space:nowrap }
+.pm5-scale span:nth-of-type(2) { border-color:var(--warning) }
+.pm5-scale span:nth-of-type(3) { border-color:var(--good) }
+.pm5-scale i { position:absolute; top:0; margin-left:-7px; border:7px solid transparent; border-top:9px solid var(--text); border-bottom:0; transition:left .18s }
+
+.pm5-chart-card { padding:20px 24px }
+.pm5-tools, .pm5-controls { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 10px }
+.pm5-tools { margin-bottom:12px }
+.pm5-seg { display:inline-flex; border:1px solid var(--control); border-radius:8px; overflow:hidden }
+.pm5-page .pm5-controls .btn { margin:0; padding:4px 12px; font-weight:400 }
+.pm5-page .pm5-seg .btn { border:0; border-radius:0; white-space:nowrap }
+.pm5-page .pm5-seg .btn + .btn { border-left:1px solid var(--control) }
+.pm5-page .pm5-seg .btn[aria-pressed="true"] { background:var(--accent); color:var(--surface) }
+.pm5-page .pm5-seg .btn:focus-visible { outline-offset:-4px; outline-color:currentColor }
+.pm5-readout { display:flex; flex-wrap:wrap; gap:2px 18px; font-size:.833rem; color:var(--text2); min-height:1.25rem; margin-bottom:6px }
+.pm5-readout b { color:var(--text); font-weight:650 }
+.pm5-readout .when { min-width:6.5em }
+.pm5-key { display:inline-flex; align-items:center; gap:6px; white-space:nowrap }
+.pm5-plot { position:relative; touch-action:pan-y; border-radius:8px }
+.pm5-plot svg { display:block; overflow:visible }
+.pm5-plot text { font-size:.75rem; fill:var(--text2) }
+.pm5-sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
+.pm5-empty { color:var(--text2); padding:40px 0; text-align:center }
+.pm5-scroll { max-height:240px; overflow:auto }
+.pm5-page .pm5-scroll table { width:100%; margin:0; border-collapse:collapse }
+.pm5-page .pm5-scroll :is(th, td) { text-align:right; padding:5px 6px }
+.pm5-page .pm5-scroll :is(th, td):first-child { text-align:left }
+.pm5-page .pm5-scroll th { position:sticky; top:0; background:var(--surface) }
+
+.pm5-tech > summary { display:flex; align-items:center; gap:10px; min-height:52px; padding:16px 24px; font-weight:600; cursor:pointer; list-style:none; border-radius:12px }
+.pm5-tech > summary::-webkit-details-marker { display:none }
+.pm5-tech > summary:hover { background:var(--tint) }
+.pm5-tech > summary:focus-visible { outline-offset:-2px }
+.pm5-tech > summary .pm5-icon { margin-left:auto; transition:transform .16s }
+.pm5-tech[open] > summary .pm5-icon { transform:rotate(180deg) }
+.pm5-body { padding:4px 24px 24px }
+.pm5-page .pm5-facts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:32px; margin-bottom:24px }
+.pm5-facts div { display:flex; justify-content:space-between; gap:16px; padding:9px 0; border-bottom:1px solid var(--line) }
+.pm5-facts dt { color:var(--text2); font-weight:400 }
+.pm5-facts dd { text-align:right; font-weight:550 }
+.pm5-facts small { display:block; font-weight:400; color:var(--text2); font-size:.75rem }
+.pm5-page .pm5-body h3 { font-size:1rem; margin:20px 0 6px }
+.pm5-foot { display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; color:var(--text2); font-size:.833rem }
+
+/* 12. Smaller screens */
+@media (max-width:1020px) {
+	.pm5-now { grid-template-columns:1fr 1fr }
+	.pm5-now > div:nth-child(3) { grid-column:1/-1; border-left:0; border-top:1px solid var(--line) }
+	.cbi-section .pm5-page .pm5-now > div:nth-child(3) { padding-left:0 }
+}
+@media (max-width:800px) {
+	body.pm5 .pm5-header { position:sticky; top:0; z-index:10; justify-content:space-between; margin:0; padding:8px 16px; background:var(--surface); border-bottom:1px solid var(--line) }
+	body.pm5 .pm5-header > .brand { display:block !important; float:none; flex:1; margin:0; padding:0; color:var(--text); font-size:1.2rem; font-weight:700; text-decoration:none; overflow-wrap:anywhere }
+	:root #indicators [data-indicator] { margin:0 0 0 8px }
+	#pm5-menu-btn { display:flex; align-items:center; gap:8px }
+	#pm5-sidebar { width:min(280px,85vw); visibility:hidden; transform:translateX(-100%); transition:transform .18s, visibility 0s .18s }
+	#pm5-sidebar.open { visibility:visible; transform:none; transition:transform .18s; box-shadow:0 0 0 100vmax rgb(0 0 0/.5) }
+	body.pm5 > #maincontent.container { margin:0; padding:20px 16px 32px }
+	:root body.pm5 > footer { margin:auto 0 0; padding:16px }
+	:root .btn, :root .cbi-button, :root select, :root input:not([type=checkbox], [type=radio]), :root .cbi-dropdown:not(.btn):not(.cbi-button), :root .tabs > li > a, :root .cbi-tabmenu > li > a, #pm5-sidebar .item, #pm5-menu-btn { min-height:44px }
+	:root input[type=checkbox], :root input[type=radio] { width:22px; height:22px }
+	:root .btn, :root .cbi-button { max-width:100%; white-space:normal }
+	:root .cbi-checkbox { display:inline-flex; align-items:center; min-width:44px; min-height:44px }
+	:root body.pm5 > footer a, .pm5-foot a { display:inline-flex; align-items:center; min-height:44px }
+	:root .cbi-section { padding:16px }
+	:root .table .tr > .td, :root .table .tr > .th { border:0 }
+	:root .table .tr { border-bottom:1px solid var(--line) }
+	:root .td.cbi-section-actions > * { display:flex; flex-wrap:wrap; justify-content:flex-end }
+	/* never narrower than their text, the row wraps instead */
+	:root .cbi-page-actions > .cbi-button { flex:0 0 auto }
+	/* the input gives way, so the button stays beside it */
+	:root .control-group > input { flex:1 1 0; min-width:0; width:auto }
+	:root [data-page="admin-status-processes"] .table .td.cbi-section-actions { flex-basis:100% !important }
+	:root .cbi-value { display:flex; flex-direction:column; align-items:stretch }
+	:root .cbi-value label.cbi-value-title { flex:none; width:auto }
+	:root .cbi-value-field { margin:0; min-width:0; width:100% }
+	.pm5-page .pm5-facts { grid-template-columns:minmax(0,1fr) }
+	.pm5-chart-card, .pm5-body { padding-left:16px; padding-right:16px }
+	.pm5-controls { width:100%; justify-content:flex-start }
+	.pm5-seg { display:flex; width:100% }
+	.pm5-page .pm5-seg .btn { flex:1; padding:4px 6px }
+}
+@media (max-width:520px) {
+	:root h1, :root h2 { font-size:1.44rem }
+	.pm5-readout .when { width:100% }
+	:root [data-page="admin-status-overview"] .table .td[width="33%"], :root [data-page="admin-status-overview"] .table .td[width="33%"] + .td { flex-basis:100% }
+	.pm5-status { gap:12px }
+	.pm5-status > svg { width:34px; height:34px }
+	.pm5-path { display:flex; flex-direction:column; padding:16px 20px }
+	.pm5-node { flex-direction:row; gap:14px }
+	.pm5-node .pm5-icon { width:34px; height:34px }
+	.pm5-link { display:flex; align-items:center; gap:18px; height:56px }
+	.pm5-wire { width:34px; height:56px }
+	.pm5-wire::before { top:4px; bottom:4px; left:15.5px; right:auto; border-top:0; border-left:3px solid }
+	.pm5-wire.idle::before, .pm5-wire.bad::before, .pm5-wire.warn::before { border-left-style:dashed }
+	.pm5-wire svg { width:24px; height:24px }
+	.pm5-now { grid-template-columns:minmax(0,1fr) }
+	.pm5-now > div { padding:16px 20px }
+	.pm5-now > div + div { border-left:0; border-top:1px solid var(--line) }
+	.cbi-section .pm5-page .pm5-now > div { padding-left:0; padding-right:0 }
+}
+@media (prefers-reduced-motion:reduce) { *, *::before, *::after { transition:none !important; animation:none !important } }
+@media print { .pm5-header, #pm5-sidebar, .tabs, .cbi-tabmenu, footer, .cbi-page-actions { display:none !important } body.pm5 > #maincontent.container { margin:0 } }

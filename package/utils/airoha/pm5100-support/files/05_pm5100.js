@@ -5,8 +5,12 @@
 return baseclass.extend({
 	title: _('Fiber'),
 	load: () => pm.live(),
-	render: d => E('div', { 'class': 'pm5' }, [
-		pm.style(), pm.path(d), pm.tiles(d),
-		E('a', { 'href': L.url('admin/status/fiber') }, [ _('Open the charts') ])
-	])
+	render: d => {
+		const parts = [ pm.head(), pm.path(), pm.now() ];
+		parts.forEach(p => p.set(d));
+		return E('div', { 'class': 'pm5-page' }, [
+			...parts.map(p => p.node),
+			E('div', { 'class': 'pm5-foot' }, [ E('a', { 'href': L.url('admin/status/fiber') }, [ _('Open the charts') ]) ])
+		]);
+	}
 });

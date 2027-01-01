@@ -9,56 +9,72 @@ return view.extend({
 	load: () => Promise.all([ pm.live(), pm.history('5m') ]),
 
 	render: function(data) {
-		let range = '5m', wanted = 0;
-		const places = st => st >= 1 && st % 1 == 0 ? 0 : 1;
-		const charts = [
-			new pm.Chart({ title: _('Traffic'), wide: true, zero: true, pad: 1e6, fmt: pm.rate,
-				series: [ { name: 'Download', col: 1, color: 'var(--c1)' }, { name: 'Upload', col: 2, color: 'var(--c2)' } ],
-				tick: (v, st) => v == 0 ? '0' : v >= 1e9 ? pm.dec(v / 1e9, st < 1e9 ? (st % 1e8 ? 2 : 1) : 0) + ' G' : v >= 1e6 ? pm.dec(v / 1e6, places(st / 1e6)) + ' M' : pm.dec(v / 1e3, 0) + ' k' }),
-			new pm.Chart({ title: _('Received signal'), pad: 2, fmt: v => v == null ? '-' : pm.dec(v, 2) + ' dBm',
-				series: [ { name: _('Signal'), col: 3, color: 'var(--c1)' } ], tick: (v, st) => pm.dec(v, places(st)) }),
-			new pm.Chart({ title: _('Temperatures'), pad: 10, fmt: deg,
-				series: [ { name: _('Optics'), col: 4, color: 'var(--c1)' }, { name: _('CPU (estimate)'), col: 5, color: 'var(--c2)' } ],
-				tick: (v, st) => pm.dec(v, places(st)) + '°' }),
-			new pm.Chart({ title: _('CPU usage'), wide: true, zero: true, pad: 100, max: 100, fmt: v => v == null ? '-' : pm.dec(v, 0) + ' %',
-				series: [ { name: _('CPU'), col: 6, color: 'var(--c1)' } ], tick: v => pm.dec(v, 0) + '%' })
+		let range = '5m', wanted = 0, table = false;
+		const traffic = new pm.Chart({ title: _('Traffic'), h: 240, unit: 'Mbit/s', div: 1e6, zero: true, pad: 1e6, ends: true, fmt: pm.rate,
+			series: [ { name: _('Download'), col: 1, area: true }, { name: _('Upload'), col: 2 } ] });
+		const minis = [
+			new pm.Chart({ title: _('Received signal'), h: 130, unit: 'dBm', pad: 2, fmt: v => v == null ? _('No light') : pm.dec(v, 2) + ' dBm',
+				series: [ { name: _('Signal'), col: 3 } ] }),
+			new pm.Chart({ title: _('Temperatures'), h: 150, unit: '°C', pad: 10, ends: true, fmt: deg,
+				series: [ { name: _('Optics'), col: 4 }, { name: _('CPU (estimate)'), short: _('CPU (est.)'), col: 5 } ] }),
+			new pm.Chart({ title: _('CPU use'), h: 130, unit: '%', zero: true, pad: 100, max: 100, fmt: v => v == null ? '-' : pm.dec(v, 0) + ' %',
+				series: [ { name: _('CPU use'), col: 6, area: true } ] })
 		];
-		const top = E('div', {}, [ pm.path(data[0]), pm.tiles(data[0]) ]);
+		const charts = [ traffic, ...minis ];
+		const head = pm.head(true), path = pm.path(), now = pm.now(), facts = pm.facts();
+		const live = d => [ head, path, now, facts ].forEach(p => p.set(d));
 		const show = d => charts.forEach(c => c.set(d, range));
 		const refresh = () => {
 			const id = ++wanted;
 			return pm.history(range).then(d => { if (id == wanted) show(d); });
 		};
-		const buttons = [ [ '5m', _('5 minutes') ], [ '1h', _('1 hour') ], [ '24h', _('24 hours') ] ].map(r =>
-			E('button', { 'type': 'button', 'aria-pressed': r[0] == range ? 'true' : 'false', 'click': ev => {
-				range = r[0];
-				buttons.forEach(b => b.setAttribute('aria-pressed', b == ev.currentTarget ? 'true' : 'false'));
-				refresh();
-			} }, [ r[1] ]));
-		const table = E('button', { 'type': 'button', 'class': 'pm5-btn', 'aria-pressed': 'false', 'click': ev => {
-			const on = ev.currentTarget.getAttribute('aria-pressed') != 'true';
-			ev.currentTarget.setAttribute('aria-pressed', on ? 'true' : 'false');
-			charts.forEach(c => { c.table = on; c.draw(); });
-		} }, [ _('Show as table') ]);
+
+		/* range and table: one set of buttons per place, kept in step */
+		const toggles = [], ranges = [];
+		const controls = () => {
+			const seg = [ [ '5m', _('5 minutes') ], [ '1h', _('1 hour') ], [ '24h', _('24 hours') ] ].map(r => {
+				const b = E('button', { 'type': 'button', 'class': 'btn', 'aria-pressed': r[0] == range ? 'true' : 'false', 'click': () => {
+					range = r[0];
+					ranges.forEach(x => x[1].setAttribute('aria-pressed', x[0] == range ? 'true' : 'false'));
+					refresh();
+				} }, [ r[1] ]);
+				ranges.push([ r[0], b ]);
+				return b;
+			});
+			const toggle = E('button', { 'type': 'button', 'class': 'btn', 'click': () => {
+				table = !table;
+				toggles.forEach(b => b.textContent = table ? _('Show as chart') : _('Show as table'));
+				charts.forEach(c => { c.table = table; c.draw(); });
+			} }, [ _('Show as table') ]);
+			toggles.push(toggle);
+			return E('div', { 'class': 'pm5-controls' }, [ E('div', { 'class': 'pm5-seg', 'role': 'group', 'aria-label': _('Time range') }, seg), toggle ]);
+		};
 
 		// long averages change slowly: no need to ask for them every 2 seconds
 		let turn = 0;
 		poll.add(() => {
 			turn++;
-			const jobs = [ pm.live().then(d => top.replaceChildren(pm.path(d), pm.tiles(d))) ];
+			const jobs = [ pm.live().then(live) ];
 			if (range == '5m' || turn % 5 == 0) jobs.push(refresh());
 			return Promise.all(jobs);
 		}, 2);
-		window.setTimeout(() => show(data[1]), 0);
+		live(data[0]);
+		show(data[1]);
 
-		return E('div', { 'class': 'pm5' }, [
-			pm.style(),
-			E('h2', {}, [ _('Fiber') ]),
-			top,
-			E('div', { 'class': 'pm5-bar' }, [ E('div', { 'class': 'pm5-seg', 'role': 'group', 'aria-label': _('Period') }, buttons), table ]),
-			E('div', { 'class': 'pm5-grid' }, charts.map(c => c.node)),
-			E('p', { 'style': 'margin-top:14px' }, [
-				_('The charts are kept in memory and start again after every reboot.'), ' ',
+		return E('div', { 'class': 'pm5-page' }, [
+			head.node, path.node, now.node,
+			E('div', { 'class': 'pm5-surface pm5-chart-card' }, [
+				E('div', { 'class': 'pm5-tools' }, [ E('h2', {}, [ _('Traffic') ]), controls() ]), traffic.node ]),
+			E('details', { 'class': 'pm5-surface pm5-tech' }, [
+				E('summary', {}, [ _('Technical details'), pm.SVG('<path d="m6 9 6 6 6-6"/>') ]),
+				E('div', { 'class': 'pm5-body' }, [
+					facts.node,
+					E('div', { 'class': 'pm5-tools' }, [ E('h2', {}, [ _('History') ]), controls() ]),
+					...minis.flatMap(c => [ E('h3', {}, [ c.conf.title ]), c.node ])
+				])
+			]),
+			E('div', { 'class': 'pm5-foot' }, [
+				E('span', {}, [ _('Charts start again after a restart.') ]),
 				E('a', { 'href': L.url('admin/network/fiber') }, [ _('Fiber settings') ]) ])
 		]);
 	},

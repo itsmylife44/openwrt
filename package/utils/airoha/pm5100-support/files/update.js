@@ -127,7 +127,7 @@ return view.extend({
 		};
 		window.setTimeout(look, 0);
 		return E([], [
-			E('h2', {}, [ _('GitHub Update') ]),
+			E('h2', {}, [ _('Update') ]),
 			E('div', { 'class': 'cbi-section' }, [
 				E('p', {}, [ _('Your browser downloads the image from GitHub and copies it to the PM5100. The PC needs internet access while this page is open.') ]),
 				E('table', { 'class': 'table' }, [ row(_('Installed version'), mine.version ? '%s (Linux %s)'.format(mine.version, mine.kernel || '?') : _('Unknown')) ]),

@@ -3,7 +3,7 @@ include $(TOPDIR)/rules.mk
 include $(INCLUDE_DIR)/kernel.mk
 
 PKG_NAME:=pm5100-support
-PKG_RELEASE:=4
+PKG_RELEASE:=5
 PKG_LICENSE:=GPL-2.0-only
 PKG_FLAGS:=nonshared
 
@@ -45,7 +45,8 @@ define Package/pm5100-support/install
 	$(INSTALL_DATA) ./files/update.js $(1)/www/luci-static/resources/view/pm5100/
 	$(INSTALL_DIR) $(1)/www/luci-static/resources/pm5100 $(1)/www/luci-static/resources/view/status/include
 	$(INSTALL_DATA) ./files/pm5100-ui.js $(1)/www/luci-static/resources/pm5100/ui.js
-	$(INSTALL_DATA) ./files/metro.css $(1)/www/luci-static/resources/pm5100/metro.css
+	$(INSTALL_DATA) ./files/theme.css $(1)/www/luci-static/resources/pm5100/theme.css
+	$(INSTALL_DATA) ./files/menu.js $(1)/www/luci-static/resources/pm5100/
 	$(INSTALL_DATA) ./files/05_pm5100.js $(1)/www/luci-static/resources/view/status/include/
 	$(INSTALL_BIN) ./files/pm5100-monitor $(1)/usr/sbin/
 	$(INSTALL_BIN) ./files/pm5100-monitor.init $(1)/etc/init.d/pm5100-monitor

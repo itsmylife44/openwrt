@@ -6,13 +6,13 @@
 		"depends": { "acl": [ "luci-pm5100-fiber" ] }
 	},
 	"admin/network/fiber": {
-		"title": "Fiber",
+		"title": "Fiber settings",
 		"order": 5,
 		"action": { "type": "view", "path": "pm5100/fiber" },
 		"depends": { "acl": [ "luci-pm5100-fiber" ], "uci": { "xpon": true } }
 	},
 	"admin/system/pm5100-update": {
-		"title": "GitHub Update",
+		"title": "Update",
 		"order": 71,
 		"action": { "type": "view", "path": "pm5100/update" },
 		"depends": { "acl": [ "luci-pm5100-fiber" ] }

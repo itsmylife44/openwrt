@@ -5,15 +5,10 @@
 'require fs';
 'require ui';
 'require poll';
+'require pm5100.ui as pm';
 
 const callPloam = rpc.declare({ object: 'xpon.agent', method: 'ploam' });
 const callTelemetry = rpc.declare({ object: 'xpon.agent', method: 'telemetry' });
-
-const STATES = {
-	1: _('Off or no signal'), 2: _('Signal found'), 3: _('Sending the serial number'),
-	4: _('Measuring the distance'), 5: _('Connected to the provider'),
-	6: _('Signal lost'), 7: _('Disabled by the provider')
-};
 
 function pick(res, name) { return res ? (res[name] || res) : {}; }
 function unit(v, u) { return (v == null || isNaN(v)) ? '-' : '%.2f %s'.format(v, u); }
@@ -32,9 +27,9 @@ function renderStatus(data) {
 	const modes = { client: _('assigned by the router'), server: _('fixed, no router found'), fiber: _('fixed, fiber enabled'), manual: _('set by hand') };
 	const s = +p.state || 1;
 	const rows = [
-		[ _('State'), 'O%d - %s'.format(s, STATES[s] || '?') ],
+		[ _('State'), 'O%d - %s'.format(s, pm.STATES()[s - 1] || '?') ],
 		[ _('Received power'), unit(t.rx_dbm, 'dBm') ],
-		[ _('Transmitted power'), unit(t.tx_dbm, 'dBm') ],
+		[ _('Sent power'), unit(t.tx_dbm, 'dBm') ],
 		[ _('Optics temperature'), unit(t.effective_temp_c, '°C') ],
 		[ _('IP address'), l.ip ? '%s (%s)'.format(l.ip, modes[l.mode] || '?') : '-' ],
 		[ _('Saved settings'), !c.slot ? _('No: OpenWrt was started from RAM')
@@ -50,7 +45,7 @@ return view.extend({
 
 	render: function(data) {
 		const box = E('div', {}, [ renderStatus(data) ]);
-		const m = new form.Map('xpon', _('Fiber'),
+		const m = new form.Map('xpon', _('Fiber settings'),
 			_('Copy the details of your old ONT here, then unplug it from the fiber: two devices with the same serial number interfere with each other. Use these details only on your own line.'));
 		let s, o;
 

@@ -2,77 +2,12 @@
 'require baseclass';
 'require rpc';
 
-/* Shared by "Status > Fiber" and the overview page. Look inspired by Peter-Pon
- * (github.com/metal-stress/peter-pon-openwrt-falcon), code written for the PM5100. */
+/* Shared by "Status > Fiber" and the overview page. The look is in theme.css.
+ * Every part is built once and then updated in place, so that the poll keeps
+ * the focus and screen readers only hear what changed. */
 
 const callLive = rpc.declare({ object: 'pm5100', method: 'live' });
 const callHistory = rpc.declare({ object: 'pm5100', method: 'history', params: [ 'range' ] });
-
-const STATES = {
-	1: _('Off or no signal'), 2: _('Signal found'), 3: _('Sending the serial number'),
-	4: _('Measuring the distance'), 5: _('Connected'), 6: _('Signal lost'), 7: _('Disabled by the provider')
-};
-
-const CSS = `
-.pm5 { --ground:#000; --tile:#1a1a1a; --fg:#fff; --fg2:#eee; --muted:#8c8c8c;
-	--line:rgba(255,255,255,.08); --row:rgba(255,255,255,.06);
-	--cyan:#00b4d8; --lime:#7cb518; --amber:#f59e0b; --magenta:#e63462;
-	background:var(--ground); color:var(--fg2) }
-:root[data-darkmode="false"] .pm5 { --ground:#f8f9fa; --tile:#fff; --fg:#111; --fg2:#222; --muted:#888;
-	--line:rgba(0,0,0,.08); --row:rgba(0,0,0,.06);
-	--cyan:#00718a; --lime:#47700a; --amber:#9a5b00; --magenta:#b81e47 }
-.pm5 * { box-sizing:border-box; border-radius:0; box-shadow:none; text-shadow:none }
-.pm5 h2, .pm5 h4 { color:var(--fg); background:none; border:0 }
-.pm5 a { color:var(--cyan) }
-.pm5-card, .pm5-path { position:relative; overflow:hidden; background:var(--tile); min-width:0 }
-.pm5-card { padding:14px 16px }
-.pm5-ghost { position:absolute; top:2px; right:-.3em; font-size:36px; font-weight:200; line-height:1; text-transform:lowercase;
-	color:var(--fg); opacity:.12; white-space:nowrap; pointer-events:none; user-select:none }
-.pm5-path { display:grid; grid-template-columns:auto 1fr auto 1fr auto; column-gap:12px; padding:14px 16px; margin-bottom:2px; line-height:20px }
-.pm5-node { font-size:13px; font-weight:500; color:var(--fg) }
-.pm5-node > span:last-child, .pm5-link small { display:block; font-size:11px; font-weight:400; color:var(--muted); font-variant-numeric:tabular-nums }
-.pm5-dot { margin-right:5px; font-size:9px; color:var(--muted) }
-.pm5-dot.on { color:var(--cyan) }
-.pm5-dot.bad { color:var(--magenta) }
-.pm5-link { min-width:0; text-align:center }
-.pm5-wire { margin:9px 0 6px; border-top:2px dashed var(--muted) }
-.pm5-wire.fiber { border-top:3px solid var(--cyan) }
-.pm5-wire.lan { border-top:3px solid var(--lime) }
-.pm5-tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:2px; margin-bottom:2px }
-.pm5-tile .v { margin-top:26px; font-size:28px; font-weight:300; line-height:1.25; color:var(--fg); white-space:nowrap; font-variant-numeric:tabular-nums }
-.pm5-tile .v small { font-size:14px; font-weight:400; color:var(--muted) }
-.pm5-tile .n { min-height:18px; font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); font-variant-numeric:tabular-nums }
-.pm5-st::before { content:"\\25CF"; margin-right:5px; font-size:9px }
-.pm5 .pm5-st.ok { color:var(--lime) }
-.pm5 .pm5-st.warn { color:var(--amber) }
-.pm5 .pm5-st.bad { color:var(--magenta) }
-.pm5-bar { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px; margin:12px 0 4px }
-.pm5-seg { display:inline-flex; flex-wrap:wrap; gap:4px }
-.pm5 .pm5-seg button, .pm5 button.pm5-btn { font:inherit; font-size:11px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; line-height:1;
-	height:auto; min-height:40px; padding:0 10px; margin:0; border:0; border-bottom:2px solid transparent; background:transparent; color:var(--muted); cursor:pointer }
-.pm5 .pm5-seg button[aria-pressed="true"], .pm5 button.pm5-btn[aria-pressed="true"] { color:var(--cyan); border-bottom-color:var(--cyan) }
-.pm5 button:focus-visible, .pm5-plot:focus-visible { outline:2px solid var(--cyan); outline-offset:-2px }
-.pm5-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:2px }
-@media (max-width:760px) { .pm5-grid { grid-template-columns:minmax(0,1fr) } }
-.pm5-wide { grid-column:1/-1 }
-.pm5-head { position:relative; display:flex; flex-wrap:wrap; gap:2px 16px; align-items:baseline; margin-bottom:8px }
-.pm5 .pm5-head h4 { margin:0; padding:0; font-size:13px; font-weight:600 }
-.pm5-key { font-size:12px; color:var(--muted); white-space:nowrap }
-.pm5-key i { display:inline-block; width:8px; height:8px; margin-right:6px }
-.pm5-key b { margin-left:4px; color:var(--fg); font-weight:700; font-variant-numeric:tabular-nums }
-.pm5-plot { position:relative; touch-action:pan-y }
-.pm5-plot svg { display:block; width:100%; overflow:visible; font-variant-numeric:tabular-nums }
-.pm5-plot text { font-size:11px; fill:var(--muted) }
-.pm5-tip { position:absolute; top:0; pointer-events:none; z-index:5; padding:6px 10px; border:1px solid var(--line);
-	background:var(--tile); font-size:12px; line-height:1.5; white-space:nowrap; font-variant-numeric:tabular-nums }
-.pm5-empty { color:var(--muted); padding:40px 0; text-align:center }
-.pm5-table { max-height:260px; overflow:auto }
-.pm5 .pm5-table table { width:100%; margin:0; border-collapse:collapse; font:12.5px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-variant-numeric:tabular-nums }
-.pm5 .pm5-table th, .pm5 .pm5-table td { padding:4px 8px; text-align:right; border:0; border-bottom:1px solid var(--row); background:var(--tile); color:var(--fg2) }
-.pm5 .pm5-table th:first-child, .pm5 .pm5-table td:first-child { text-align:left }
-.pm5 .pm5-table th { position:sticky; top:0; color:var(--fg) }
-@media (max-width:480px) { .pm5-path { column-gap:6px; padding:12px 8px } .pm5-node { font-size:12px } .pm5-node .pm5-st { white-space:normal } .pm5-tiles { grid-template-columns:1fr 1fr } .pm5-tile .v { font-size:22px } }
-`;
 
 function dec(v, n) { return v.toLocaleString('en-US', { minimumFractionDigits: n, maximumFractionDigits: n }); }
 function rate(v) {
@@ -85,221 +20,316 @@ function bytes(v) {
 	if (v == null) return '-';
 	const u = [ 'B', 'kB', 'MB', 'GB', 'TB' ]; let i = 0;
 	while (v >= 1000 && i < 4) { v /= 1000; i++; }
-	return dec(v, i > 2 ? 1 : 0) + ' ' + u[i];
+	return dec(v, i > 2 ? 2 : 0) + ' ' + u[i];
 }
 function span(s) {
 	if (s == null) return '-';
 	const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
 	return d ? _('%d d %d h').format(d, h) : h ? _('%d h %d min').format(h, m) : m ? _('%d min').format(m) : _('%d s').format(Math.floor(s));
 }
-function clock(ms, secs) {
-	return new Date(ms).toLocaleTimeString('en-GB', secs ? { hour: '2-digit', minute: '2-digit', second: '2-digit' } : { hour: '2-digit', minute: '2-digit' });
+const dbm = v => v == null ? '-' : dec(v, 2) + ' dBm';
+const celsius = v => v == null ? '-' : dec(v, 0) + ' °C';
+const speed = v => v == null ? _('Connected') : v >= 1000 ? dec(v / 1000, v % 1000 ? 1 : 0) + ' Gbit/s' : v + ' Mbit/s';
+
+/* the attributes keep icons small without theme.css, which overrides them; a chart sets its own size */
+const SVG = (d, cls) => E(`<svg class="${cls || 'pm5-icon'}" viewBox="0 0 24 24" aria-hidden="true"${cls == 'pm5-lines' ? '' : ' width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75"'}>${d}</svg>`);
+const text = (node, v) => { if (node.textContent !== v) node.textContent = v; };
+const cls = (node, v) => { if (node.getAttribute('class') !== v) node.setAttribute('class', v); };
+
+/* --- PLOAM states O1 to O7 --- */
+const STATES = () => [ _('Off or no signal'), _('Signal found'), _('Sending the serial number'),
+	_('Measuring the distance'), _('Connected to the provider'), _('Signal lost'), _('Disabled by the provider') ];
+/* 0 when there is no data */
+const ostate = d => d.state == null ? 0 : +d.state || 1;
+
+/* --- status sentence --- */
+const MARKS = {
+	good: '<circle cx="12" cy="12" r="9.5"/><path d="m7.5 12.5 3 3 6-6.5"/>',
+	wait: '<circle cx="12" cy="12" r="9.5" opacity=".25"/><path class="pm5-spin" d="M12 2.5a9.5 9.5 0 0 1 9.5 9.5"/>',
+	bad: '<circle cx="12" cy="12" r="9.5"/><path d="m8.5 8.5 7 7M15.5 8.5l-7 7"/>',
+	blocked: '<circle cx="12" cy="12" r="9.5"/><path d="m5.5 5.5 13 13"/>',
+	warn: '<path d="M12 3.5 22 20.5H2ZM12 10v4.5M12 17.5h.01"/>'
+};
+
+function describe(d) {
+	const s = ostate(d), lan = d.lan || {};
+	const cable = _('Check that the fiber cable is plugged in and not bent.');
+	if (!s) return [ 'wait', _('No data from the PM5100'), _('This page tries again every few seconds.') ];
+	if (s >= 2 && s <= 4) {
+		return [ 'wait', _('Connecting to your provider'), '%s. %s'.format(STATES()[s - 1], _('This usually takes less than a minute.')) ];
+	}
+	if (s == 7) return [ 'bad', _('Your provider has blocked this device'), _('Check the serial number in'), 'blocked' ];
+	if (s == 6) return [ 'bad', _('The fiber signal was lost'), cable ];
+	if (s != 5) return [ 'bad', _('No signal from the fiber'), cable ];
+	if (d.lan && !lan.up) return [ 'warn', _('Your fiber is connected, but the router is not'), _('Check the cable between the PM5100 and the router.') ];
+	const drops = d.drops ? _('Drops since start: %d.').format(d.drops) : _('No drops.');
+	return [ 'good', _('Your fiber is connected'), d.since == null ? drops : '%s %s'.format(_('Connected for %s.').format(span(d.uptime - d.since)), drops) ];
 }
 
-function status(kind, label) { return E('span', { 'class': 'pm5-st ' + kind }, [ label ]); }
-function lineStatus(d) {
-	const s = +d.state || 1;
-	return status(s == 5 ? 'ok' : (s == 6 || s == 7) ? 'bad' : 'warn', '%s (O%d)'.format(STATES[s] || '?', s));
+/* the page has a heading and announces it, the overview has neither */
+function head(page) {
+	const title = E(page ? 'h1' : 'strong'), line = E('p'), box = E('div', page ? { 'aria-live': 'polite' } : {}, [ title ]);
+	const mark = SVG('', 'pm5-mark');
+	const node = E('div', { 'class': 'pm5-status' }, [ mark, E('div', {}, [ box, line ]) ]);
+	let shown;
+	return { node, set: d => {
+		const [ kind, t, l, glyph ] = describe(d);
+		cls(node, 'pm5-status ' + kind);
+		if (shown !== (glyph || kind)) mark.innerHTML = MARKS[shown = glyph || kind];
+		text(title, t);
+		if (line.dataset.line !== l) {
+			line.dataset.line = l;
+			line.replaceChildren(...(glyph ? [ l + ' ', E('a', { 'href': L.url('admin/network/fiber') }, [ _('Fiber settings') ]), '.' ] : [ l ]));
+		}
+	} };
 }
+
+/* --- provider, PM5100, router --- */
+function path() {
+	const node = (d, name) => E('div', { 'class': 'pm5-node' }, [ SVG(d), name ]);
+	const wire = () => {
+		const line = E('div', {}, [ SVG('<path d="m7 7 10 10M17 7 7 17"/>') ]), label = E('div');
+		return { line, label, node: E('div', { 'class': 'pm5-link' }, [ line, label ]) };
+	};
+	const fiber = wire(), lan = wire();
+	const box = E('div', { 'class': 'pm5-surface pm5-path', 'role': 'group', 'aria-label': _('Connection path') }, [
+		node('<path d="M4 21V5l9-2v18M13 9l7 2v10M2 21h20M7 8h3M7 12h3M7 16h3M16 14h1M16 17h1"/>', _('Provider')),
+		fiber.node,
+		node('<rect x="3" y="7" width="18" height="11" rx="2"/><path d="M7 13h.01M11 13h.01M15 13h2"/>', 'PM5100'),
+		lan.node,
+		node('<rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 16.5h.01M11 16.5h.01M7 13V5M17 13V5"/>', _('Router'))
+	]);
+	return { node: box, set: d => {
+		const s = ostate(d), l = d.lan;
+		const [ kind, label ] = s == 5 ? [ '', _('Fiber') ] : s >= 2 && s <= 4 ? [ 'idle', _('Fiber: connecting') ]
+			: s == 7 ? [ 'bad', _('Fiber: blocked') ] : s == 6 ? [ 'bad', _('Fiber: signal lost') ] : s ? [ 'bad', _('Fiber: no light') ] : [ 'idle', _('Fiber') ];
+		cls(fiber.line, 'pm5-wire ' + kind);
+		text(fiber.label, label);
+		cls(lan.line, 'pm5-wire ' + (!l ? 'idle' : l.up ? '' : 'warn'));
+		text(lan.label, !l ? _('Cable') : l.up ? _('%s cable').format(speed(l.speed)) : _('Cable unplugged'));
+	} };
+}
+
+/* --- download, upload, signal --- */
 /* GPON class B+ receiver limits: -8 to -27 dBm */
-function signalStatus(v) {
-	if (v == null) return status('', _('No light'));
-	if (v > -8) return status('bad', _('Too strong'));
-	return v >= -25 ? status('ok', _('Good')) : v >= -27 ? status('warn', _('Weak')) : status('bad', _('Too weak'));
+function signal(d) {
+	const v = d.rx_dbm;
+	// without data we do not know if there is light
+	if (v == null) return [ 'none', d.state == null ? _('Unknown') : _('No light') ];
+	if (v > -8) return [ 'bad', _('Too strong') ];
+	return v >= -25 ? [ 'good', _('Good') ] : v >= -27 ? [ 'warn', _('Weak') ] : [ 'bad', _('Too weak') ];
+}
+/* the zones get readable widths, so the marker is placed zone by zone: [dBm, percent] */
+function markAt(v) {
+	const p = [ [ -32, 0 ], [ -27, 23 ], [ -25, 39 ], [ -8, 77 ], [ -3, 100 ] ];
+	for (let i = 1; i < p.length; i++) if (v <= p[i][0])
+		return Math.max(0, p[i - 1][1] + (v - p[i - 1][0]) / (p[i][0] - p[i - 1][0]) * (p[i][1] - p[i - 1][1]));
+	return 100;
 }
 
-function ghost(label, hidden) {
-	return E('div', hidden ? { 'class': 'pm5-ghost', 'aria-hidden': 'true' } : { 'class': 'pm5-ghost' }, [ label ]);
-}
-function tile(label, value, unit, note) {
-	return E('div', { 'class': 'pm5-card pm5-tile' }, [
-		ghost(label),
-		E('div', { 'class': 'v' }, unit ? [ value, ' ', E('small', {}, [ unit ]) ] : [ value ]),
-		E('div', { 'class': 'n' }, Array.isArray(note) ? note : [ note ])
-	]);
-}
-function rateTile(label, v, total) {
-	const p = rate(v).split(' ');
-	return tile(label, p[0], p[1], _('Since boot: %s').format(bytes(total)));
-}
-
-function path(d) {
-	const state = +d.state || 1, on = state == 5, lan = d.lan || {};
-	const node = (name, dot, sub) => E('div', { 'class': 'pm5-node' }, [
-		E('span', { 'class': 'pm5-dot ' + dot, 'aria-hidden': 'true' }, [ '\u25CF' ]), name, E('span', {}, sub ? [ sub ] : []) ]);
-	const wire = (kind, label, note) => E('div', { 'class': 'pm5-link' }, [
-		E('div', { 'class': 'pm5-wire ' + kind, 'role': 'img', 'aria-label': label }), E('small', {}, [ note ]) ]);
-	const speed = lan.speed == null ? _('Connected') : lan.speed >= 1000 ? dec(lan.speed / 1000, lan.speed % 1000 ? 1 : 0) + ' Gbit/s' : lan.speed + ' Mbit/s';
-	return E('div', { 'class': 'pm5-path' }, [
-		node(_('provider'), on ? 'on' : (state == 6 || state == 7) ? 'bad' : '', lineStatus(d)),
-		wire(on ? 'fiber' : '', _('Fiber'), d.rx_dbm == null ? _('No light') : dec(d.rx_dbm, 2) + ' dBm'),
-		node('pm5100', 'on', d.accel ? _('Acceleration on') : _('Acceleration off')),
-		wire(lan.up ? 'lan' : '', _('LAN port'), lan.up ? speed : _('Unplugged')),
-		node(_('router'), lan.up ? 'on' : 'bad')
-	]);
+function now() {
+	const card = title => {
+		const num = document.createTextNode(''), unit = E('small'), sub = E('p', { 'class': 'pm5-sub' });
+		return { num, unit, sub, node: E('div', {}, [ E('h2', {}, [ title ]), E('p', { 'class': 'pm5-big' }, [ num, unit ]), sub ]) };
+	};
+	const down = card(_('Download now')), up = card(_('Upload now'));
+	const word = E('p', { 'class': 'pm5-big' }), mark = E('i');
+	const scale = E('div', { 'class': 'pm5-scale', 'role': 'img' }, [ mark,
+		...[ _('Too weak'), _('Weak'), _('Good'), _('Too strong') ].map(n => E('span', {}, [ n ])) ]);
+	const box = E('div', { 'class': 'pm5-surface pm5-now' }, [ down.node, up.node, E('div', {}, [ E('h2', {}, [ _('Signal') ]), word, scale ]) ]);
+	const show = (c, v, total, note) => {
+		const [ n, u ] = rate(v).split(' ');
+		if (c.num.data !== n) c.num.data = n;
+		text(c.unit, u || '');
+		text(c.sub, note.format(bytes(total)));
+	};
+	return { node: box, set: d => {
+		show(down, d.down, d.rx_bytes, _('%s downloaded since start'));
+		show(up, d.up, d.tx_bytes, _('%s uploaded since start'));
+		const [ kind, name ] = signal(d);
+		cls(word, 'pm5-big ' + kind);
+		text(word, name);
+		mark.hidden = d.rx_dbm == null;
+		if (d.rx_dbm != null) mark.style.left = markAt(d.rx_dbm) + '%';
+		const say = _('Signal scale from too weak to too strong. Now: %s.').format(name);
+		if (scale.getAttribute('aria-label') !== say) scale.setAttribute('aria-label', say);
+	} };
 }
 
-function tiles(d) {
-	const temp = v => v == null ? '-' : dec(v, 0);
-	return E('div', { 'class': 'pm5-tiles' }, [
-		rateTile(_('Download'), d.down, d.rx_bytes),
-		rateTile(_('Upload'), d.up, d.tx_bytes),
-		tile(_('Signal'), d.rx_dbm == null ? '-' : dec(d.rx_dbm, 1), 'dBm',
-			[ signalStatus(d.rx_dbm), ' · TX ' + (d.tx_dbm == null ? '-' : dec(d.tx_dbm, 1) + ' dBm') ]),
-		tile(_('Optics'), temp(d.optic_temp), '°C', _('CPU: about %s °C').format(temp(d.cpu_temp))),
-		tile(_('CPU'), d.cpu == null ? '-' : dec(d.cpu, 0), '%', _('Up for %s').format(span(d.uptime))),
-		tile(_('Fiber'), d.since == null ? '-' : span(d.uptime - d.since), null,
-			[ _('Connected for'), ' · ', d.drops ? status('warn', _('Drops: %d').format(d.drops)) : _('No drops') ])
-	]);
+/* --- technical details --- */
+function facts() {
+	const rows = [
+		[ _('State'), d => { const s = ostate(d); return s ? 'O%d (%s)'.format(s, STATES()[s - 1] || '?') : '-'; } ],
+		[ _('Received power'), d => d.rx_dbm == null && d.state != null ? _('No light') : dbm(d.rx_dbm) ],
+		[ _('Sent power'), d => dbm(d.tx_dbm) ],
+		[ _('Optics temperature'), d => celsius(d.optic_temp) ],
+		[ _('CPU temperature'), d => d.cpu_temp == null ? '-' : _('about %s').format(celsius(d.cpu_temp)), _('estimate, sensor not calibrated') ],
+		[ _('CPU use'), d => d.cpu == null ? '-' : dec(d.cpu, 0) + ' %' ],
+		[ _('Memory free'), d => d.memory ? _('%d of %d MB').format(Math.round(d.memory.available / 1000), Math.round(d.memory.total / 1000)) : '-' ],
+		[ _('Hardware acceleration'), d => d.accel == null ? '-' : d.accel ? _('On') : _('Off') ],
+		[ _('Drops'), d => d.drops == null ? '-' : String(d.drops) ],
+		[ _('Fiber connected for'), d => d.since == null ? '-' : span(d.uptime - d.since) ],
+		[ _('Running for'), d => span(d.uptime) ],
+		[ _('Cable to router'), d => !d.lan ? '-' : d.lan.up ? speed(d.lan.speed) : _('Unplugged') ]
+	];
+	const cells = rows.map(() => E('span'));
+	const node = E('dl', { 'class': 'pm5-facts' }, rows.map((r, i) =>
+		E('div', {}, [ E('dt', {}, [ r[0] ]), E('dd', {}, [ cells[i], r[2] ? E('small', {}, [ r[2] ]) : '' ]) ])));
+	return { node, set: d => rows.forEach((r, i) => text(cells[i], r[1](d))) };
 }
 
 /* --- line chart --- */
 const W = { '5m': 300, '1h': 3600, '24h': 86400 };
-const STEPS = { '5m': 60, '1h': 600, '24h': 14400 };
-/* series colours go by position, whatever the caller passes */
-const COLORS = [ 'var(--cyan)', 'var(--amber)' ];
+const TICKS = { '5m': [ 300, 240, 180, 120, 60, 0 ], '1h': [ 3600, 2700, 1800, 900, 0 ], '24h': [ 86400, 64800, 43200, 21600, 0 ] };
+const ago = (s, range) => s < 3 ? _('now') : range == '24h' && s >= 3600 ? _('%s h ago').format(dec(s / 3600, s % 3600 ? 1 : 0))
+	: s < 60 ? _('%d s ago').format(Math.round(s)) : _('%d min ago').format(Math.round(s / 60));
+const swatch = s => `<svg width="18" height="10" aria-hidden="true" style="color:${s.color}">${s.area ? '<rect y="2" width="18" height="8" fill="currentColor" opacity=".22"/>' : ''}<path d="M0 ${s.area ? 2 : 5}h18" stroke="currentColor" stroke-width="2"${s.dash ? ' stroke-dasharray="5 3"' : ''}/></svg>`;
 
 function niceStep(raw) {
 	const p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p;
 	return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p;
 }
 
-/* conf: { title, series:[{ name, col, color }], fmt, tick, zero, pad, wide, max } */
+/* conf: { title, unit, series:[{ name, col, area }], fmt, div, zero, pad, max, h, ends }.
+ * A second series is drawn dashed in the upload colour. */
 const Chart = baseclass.extend({
 	__init__: function(conf) {
-		conf.series.forEach((s, i) => s.color = COLORS[i % COLORS.length]);
-		this.conf = conf; this.table = false; this.hover = null; this.data = null;
-		this.keys = E('div', { 'style': 'display:contents' });
-		this.plot = E('div', { 'class': 'pm5-plot', 'tabindex': '0', 'role': 'img', 'aria-label': conf.title });
-		this.node = E('div', { 'class': 'pm5-card' + (conf.wide ? ' pm5-wide' : '') }, [
-			ghost(conf.title, true), E('div', { 'class': 'pm5-head' }, [ E('h4', {}, [ conf.title ]), this.keys ]), this.plot ]);
-		this.plot.addEventListener('pointermove', ev => this.point(ev.clientX));
-		this.plot.addEventListener('pointerdown', ev => this.point(ev.clientX));
-		this.plot.addEventListener('pointerleave', () => this.focus(null));
-		this.plot.addEventListener('blur', () => this.focus(null));
-		this.plot.addEventListener('keydown', ev => {
-			if (this.table || !this.data || !this.data.rows.length) return;
-			const n = this.data.rows.length - 1, i = this.hover == null ? n : this.hover;
+		conf.series.forEach((s, i) => { s.color = i ? 'var(--upload)' : 'var(--accent)'; s.dash = i > 0; });
+		this.conf = conf; this.table = false; this.at = null; this.data = null;
+		this.out = E('div', { 'class': 'pm5-readout' });
+		this.box = E('div', { 'tabindex': '0', 'role': 'group',
+			'aria-label': _('%s chart. Use the left and right arrow keys to read values.').format(conf.title) });
+		// only the arrow keys write here, so that the poll is never read aloud
+		this.say = E('div', { 'class': 'pm5-sr', 'aria-live': 'polite' });
+		this.node = E('div', {}, [ this.out, this.box, this.say ]);
+		const point = ev => {
+			if (this.table || !this.rows?.length || !this.x) return;
+			const px = ev.clientX - this.box.getBoundingClientRect().left;
+			let best = 0;
+			this.rows.forEach((r, i) => { if (Math.abs(this.x(r) - px) < Math.abs(this.x(this.rows[best]) - px)) best = i; });
+			this.show(best);
+		};
+		const rest = () => { this.say.textContent = ''; this.show(null); };
+		this.box.addEventListener('pointermove', point);
+		this.box.addEventListener('pointerdown', point);
+		this.box.addEventListener('pointerleave', rest);
+		this.box.addEventListener('blur', rest);
+		this.box.addEventListener('keydown', ev => {
+			if (this.table || !this.rows || !this.rows.length) return;
+			const n = this.rows.length - 1, i = this.at == null ? n : this.at;
 			const to = { ArrowLeft: Math.max(0, i - 1), ArrowRight: Math.min(n, i + 1), Home: 0, End: n }[ev.key];
 			if (to == null) return;
-			ev.preventDefault(); this.focus(to);
+			ev.preventDefault();
+			this.show(to);
+			const r = this.rows[to];
+			this.say.textContent = [ ago(this.data.now - r[0], this.range),
+				...this.conf.series.map(s => `${s.name} ${this.conf.fmt(r[s.col])}`) ].join(', ');
 		});
-		if (window.ResizeObserver) new ResizeObserver(() => {
-			const w = this.plot.clientWidth;
-			if (w && w != this.width) this.draw();
-		}).observe(this.plot);
+		// also draws the charts of a closed "Technical details" when it opens
+		new ResizeObserver(() => {
+			if (this.box.clientWidth && this.box.clientWidth != this.width) this.draw();
+		}).observe(this.box);
 	},
 
 	set: function(data, range) {
-		const keep = this.hover != null && this.data ? this.data.rows[this.hover][0] : null;
-		this.data = data; this.range = range; this.hover = null;
-		if (keep != null) { const i = data.rows.findIndex(r => r[0] >= keep); if (i >= 0) this.hover = i; }
+		const keep = this.at == null ? null : this.rows?.[this.at]?.[0];
+		this.data = data; this.range = range;
+		this.rows = data.rows.filter(r => r[0] >= data.now - W[range]);
+		const i = keep == null ? -1 : this.rows.findIndex(r => r[0] >= keep);
+		this.at = i < 0 ? null : i;
 		this.draw();
 	},
 
-	last: function(col) {
-		for (let i = this.data.rows.length - 1; i >= 0; i--) if (this.data.rows[i][col] != null) return this.data.rows[i][col];
-		return null;
+	/* the readout and the cursor, at row i or at the newest one */
+	show: function(i) {
+		this.at = i;
+		const c = this.conf, r = this.rows && this.rows[i == null ? this.rows.length - 1 : i];
+		this.out.innerHTML = `<span class="when">${r ? ago(this.data.now - r[0], this.range) : ''}</span>` +
+			c.series.map(s => `<span class="pm5-key">${swatch(s)}${s.name} <b>${r ? c.fmt(r[s.col]) : '-'}</b></span>`).join('');
+		const g = this.box.querySelector('.cur');
+		if (!g) return;
+		g.innerHTML = i == null || !r ? '' : `<path d="M${this.x(r)} ${this.top}V${this.bottom}" stroke="var(--text2)"/>` +
+			c.series.filter(s => r[s.col] != null).map(s => `<circle cx="${this.x(r)}" cy="${this.y(r[s.col])}" r="4" fill="${s.color}" stroke="var(--surface)" stroke-width="2"/>`).join('');
 	},
 
 	draw: function() {
-		const c = this.conf, d = this.data;
+		const c = this.conf, d = this.data, rows = this.rows, w = this.width = this.box.clientWidth;
 		if (!d) return;
-		this.keys.replaceChildren(...c.series.map(s => E('span', { 'class': 'pm5-key' }, [
-			E('i', { 'style': 'background:' + s.color }),
-			s.name + ' ', E('b', {}, [ c.fmt(this.last(s.col)) ]) ])));
-		if (this.table) return this.drawTable();
-
-		const w = this.width = this.plot.clientWidth || 600, h = c.wide ? 230 : 170, L = 58, R = 10, T = 10, B = 24;
-		const t1 = d.now, t0 = t1 - W[this.range], base = Date.now();
-		const rows = d.rows.filter(r => r[0] >= t0 && c.series.some(s => r[s.col] != null));
-		if (rows.length < 2) {
-			this.plot.replaceChildren(E('div', { 'class': 'pm5-empty' }, [
+		if (this.table) {
+			// the box itself scrolls and stays, so the position survives the poll
+			this.box.className = 'pm5-scroll';
+			this.box.replaceChildren(E('table', {}, [
+				E('tr', {}, [ E('th', {}, [ _('Time') ]), ...c.series.map(s => E('th', {}, [ s.name ])) ]),
+				...rows.slice().reverse().map(r => E('tr', {}, [
+					E('td', {}, [ ago(d.now - r[0], this.range) ]), ...c.series.map(s => E('td', {}, [ c.fmt(r[s.col]) ])) ]))
+			]));
+			return this.show(this.at);
+		}
+		this.box.className = 'pm5-plot';
+		this.show(this.at);
+		if (!w) return;
+		const seen = rows.filter(r => c.series.some(s => r[s.col] != null));
+		if (seen.length < 2) {
+			this.box.replaceChildren(E('div', { 'class': 'pm5-empty' }, [
 				d.rows.length > 1 ? _('No data: the fiber is off or there is no signal.') : this.range == '24h' ? _('Collecting data: the line appears here after about 5 minutes.') : _('Collecting data…') ]));
 			return;
 		}
+
+		// narrow screens have no room for names at the line ends, the readout has them
+		const named = c.ends && window.innerWidth >= 420;
+		const h = c.h, L = 38, R = named ? 74 : 8, T = 22, B = 24, win = W[this.range], div = c.div || 1;
 		let lo = Infinity, hi = -Infinity;
-		for (const r of rows) for (const s of c.series) if (r[s.col] != null) { lo = Math.min(lo, r[s.col]); hi = Math.max(hi, r[s.col]); }
+		for (const r of seen) for (const s of c.series) if (r[s.col] != null) { lo = Math.min(lo, r[s.col]); hi = Math.max(hi, r[s.col]); }
 		if (c.zero) { lo = 0; hi = Math.max(hi * 1.08, c.pad); }
 		else if (hi - lo < c.pad) { const m = (hi + lo) / 2; lo = m - c.pad / 2; hi = m + c.pad / 2; }
 		if (c.max) hi = c.max;
-		const st = niceStep((hi - lo) / 4);
+		const st = niceStep((hi - lo) / div / 4) * div;
 		lo = Math.floor(lo / st + 1e-9) * st; hi = Math.ceil(hi / st - 1e-9) * st;
-		const x = t => L + (t - t0) / (t1 - t0) * (w - L - R), y = v => T + (hi - v) / (hi - lo) * (h - T - B);
-		this.geo = { x, y, L, R, T, B, w, h, base };
+		const x = this.x = r => +(L + (r[0] - d.now + win) / win * (w - L - R)).toFixed(1);
+		const y = this.y = v => +(T + (hi - v) / (hi - lo) * (h - T - B)).toFixed(1);
+		this.top = T; this.bottom = h - B;
 
-		let out = '';
+		let out = `<text x="0" y="10">${c.unit}</text>`;
 		for (let v = lo; v <= hi + st / 2; v += st)
-			out += `<line x1="${L}" x2="${w - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="var(--row)" stroke-width="1"/>` +
-				`<text x="${L - 8}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end">${c.tick(v, st)}</text>`;
-		const sm = STEPS[this.range] * 1000 * (w < 420 && this.range != '24h' ? 2 : 1), off = new Date(base).getTimezoneOffset() * 60000;
-		for (let ms = Math.ceil((base - W[this.range] * 1000 - off) / sm) * sm + off; ms <= base; ms += sm) {
-			const px = x(t1 - (base - ms) / 1000);
-			if (px > L + 14 && px < w - R - 12) out += `<text x="${px.toFixed(1)}" y="${h - 6}" text-anchor="middle">${clock(ms)}</text>`;
-		}
+			out += `<path d="M${L} ${y(v)}H${w - R}" stroke="var(--line)"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${+(v / div).toFixed(2)}</text>`;
+		const room = w - L - R, all = TICKS[this.range], ticks = room < 230 ? [ win, 0 ] : room < 440 ? [ win, all[all.length >> 1], 0 ] : all;
+		ticks.forEach((t, i) => out += `<text x="${L + (win - t) / win * room}" y="${h - 5}" text-anchor="${i == 0 ? 'start' : i == ticks.length - 1 && !named ? 'end' : 'middle'}">${ago(t, this.range)}</text>`);
+
+		const ends = [];
 		for (const s of c.series) {
 			// gaps in the data stay gaps
 			const parts = []; let cur = null, prev = null;
-			for (const r of d.rows) {
-				if (r[0] < t0) continue;
+			for (const r of rows) {
 				if (r[s.col] == null || (prev != null && r[0] - prev > d.step * 3)) cur = null;
 				prev = r[0];
 				if (r[s.col] == null) continue;
 				if (!cur) parts.push(cur = []);
-				cur.push([ x(r[0]), y(r[s.col]) ]);
+				cur.push([ x(r), y(r[s.col]) ]);
 			}
-			for (const p of parts) {
-				const line = p.map(q => q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join('L');
-				if (c.zero) out += `<path d="M${line}L${p[p.length - 1][0].toFixed(1)} ${y(lo)}L${p[0][0].toFixed(1)} ${y(lo)}Z" fill="${s.color}" opacity=".1"/>`;
-				out += `<path d="M${line}" fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
-			}
+			const lines = parts.map(p => [ 'M' + p.map(q => q.join(' ')).join('L'), p ]);
+			if (s.area) out += `<path d="${lines.map(([ l, p ]) => `${l}V${y(lo)}H${p[0][0]}Z`).join('')}" fill="${s.color}" opacity=".18"/>`;
+			out += `<path d="${lines.map(l => l[0]).join('')}" fill="none" stroke="${s.color}" stroke-width="1.75" stroke-linejoin="round"${s.dash ? ' stroke-dasharray="5 3"' : ''}/>`;
+			const last = rows[rows.length - 1];
+			if (named && last[s.col] != null) ends.push({ s, y: y(last[s.col]) });
 		}
-		out += '<g class="cur"></g>';
-		const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-		svg.setAttribute('viewBox', `0 0 ${w} ${h}`); svg.setAttribute('height', h);
-		svg.innerHTML = out;
-		this.tip = E('div', { 'class': 'pm5-tip', 'style': 'display:none' });
-		this.plot.replaceChildren(svg, this.tip);
-		if (this.hover != null) this.focus(this.hover);
-	},
+		/* names at the line ends, pushed apart when they would collide */
+		ends.sort((a, b) => b.y - a.y);
+		let floor = h - B - 2;
+		for (const e of ends) {
+			const ly = Math.min(e.y + 4, floor);
+			floor = ly - 16;
+			out += `<text x="${w - R + 6}" y="${ly}" style="fill:${e.s.color};font-weight:600">${e.s.short || e.s.name}</text>`;
+		}
 
-	drawTable: function() {
-		const c = this.conf, base = Date.now(), d = this.data;
-		this.width = this.plot.clientWidth;
-		this.plot.replaceChildren(E('div', { 'class': 'pm5-table' }, [ E('table', {}, [
-			E('tr', {}, [ E('th', {}, [ _('Time') ]), ...c.series.map(s => E('th', {}, [ s.name ])) ]),
-			...d.rows.slice().reverse().map(r => E('tr', {}, [
-				E('td', {}, [ clock(base - (d.now - r[0]) * 1000, true) ]), ...c.series.map(s => E('td', {}, [ c.fmt(r[s.col]) ])) ]))
-		]) ]));
-	},
-
-	point: function(cx) {
-		if (this.table || !this.data || !this.geo || !this.tip) return;
-		const px = cx - this.plot.getBoundingClientRect().left;
-		let best = null, dist = Infinity;
-		this.data.rows.forEach((r, i) => { const q = Math.abs(this.geo.x(r[0]) - px); if (q < dist) { dist = q; best = i; } });
-		this.focus(best);
-	},
-
-	focus: function(i) {
-		this.hover = i;
-		if (this.table || !this.tip || !this.geo) return;
-		const g = this.plot.querySelector('.cur'), r = i == null ? null : this.data.rows[i], c = this.conf, o = this.geo;
-		if (!g || !r || o.x(r[0]) < o.L) { if (g) g.innerHTML = ''; this.tip.style.display = 'none'; return; }
-		const px = o.x(r[0]);
-		g.innerHTML = `<line x1="${px}" x2="${px}" y1="${o.T}" y2="${o.h - o.B}" stroke="var(--muted)" stroke-width="1"/>` +
-			c.series.filter(s => r[s.col] != null).map(s => `<circle cx="${px}" cy="${o.y(r[s.col])}" r="4.5" fill="${s.color}" stroke="var(--tile)" stroke-width="2"/>`).join('');
-		this.tip.replaceChildren(E('div', {}, [ clock(o.base - (this.data.now - r[0]) * 1000, true) ]),
-			...c.series.map(s => E('div', { 'class': 'pm5-key' }, [ E('i', { 'style': 'background:' + s.color }), s.name + ' ', E('b', {}, [ c.fmt(r[s.col]) ]) ])));
-		this.tip.style.display = '';
-		const tw = this.tip.offsetWidth;
-		this.tip.style.left = Math.max(0, Math.min(o.w - tw, px + (px > o.w / 2 ? -tw - 12 : 12))) + 'px';
+		const svg = SVG(out + '<g class="cur"></g>', 'pm5-lines');
+		svg.setAttribute('viewBox', `0 0 ${w} ${h}`); svg.setAttribute('width', w); svg.setAttribute('height', h);
+		this.box.replaceChildren(svg);
+		this.show(this.at);
 	}
 });
 
 return baseclass.extend({
 	live: () => L.resolveDefault(callLive(), {}),
 	history: range => L.resolveDefault(callHistory(range), {}).then(d => ({ now: d.now || 0, step: d.step || 2, rows: d.rows || [] })),
-	path, tiles, Chart, rate, dec,
-	style: () => E('style', { 'type': 'text/css' }, [ CSS ])
+	head, path, now, facts, Chart, rate, dec, SVG, STATES
 });
